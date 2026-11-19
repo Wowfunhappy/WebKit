@@ -1571,7 +1571,8 @@
 #define HAVE_FP16_HALF_SUPPORT 1
 #endif
 
-#if PLATFORM(MAC)
+// #if PLATFORM(MAC)
+#if PLATFORM(MAC) && __MAC_OS_X_VERSION_MIN_REQUIRED >= 101500 // AQUAWEBKIT: CGEvent's unaccelerated pointer movement fields (170/171) are 10.15+; 10.9's CoreGraphics reads them as 0.
 #define HAVE_MOUSE_UNACCELERATED_MOVEMENT 1
 #endif
 
