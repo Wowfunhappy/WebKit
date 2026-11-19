@@ -1,24 +1,40 @@
 Aqua WebKit -- Legal
 
-The source code for Aqua WebKit is available at https://github.com/Wowfunhappy/WebKit.
+The source code for Aqua WebKit, including WebKit, is available at https://github.com/Wowfunhappy/WebKit. Source code for the other open source components of this product is available as the upstream sources fetched by AquaWebKitSupport/deps/build_deps.sh in that repository, together with the patches in AquaWebKitSupport/deps/patches.
 
 LICENSES
 
-Aqua WebKit's own source code, including the Web Clip plug-in, is distributed under the terms of the BSD 2-Clause License, reproduced below under "Aqua WebKit".
+Aqua WebKit's own source code, including the source of the Web Clip plug-in's 64-bit code, is licensed under the BSD 2-Clause License, reproduced below under "Aqua WebKit". Files from WebKit and other projects that carry their own copyright and license notices remain subject to those notices, as do Aqua WebKit's modifications to them.
 
-WebKit is open source software with portions distributed under the terms of the GNU Lesser General Public License (LGPL), version 2 or 2.1, most of them with the option of any later version, and portions under the terms of BSD-style and other licenses, reproduced below under "WebKit".
+WebKit is open source software with portions licensed under the GNU Lesser General Public License (LGPL), version 2 or 2.1, and portions licensed under BSD-style and other licenses, reproduced below under "WebKit".
 
-WebCore.framework includes libheif, which is distributed under the terms of the LGPL, version 3.
+WebCore.framework includes libheif, which is licensed under the LGPL, version 3.
 
-JavaScriptCore.framework includes the LLVM C++ runtime (libc++ and libc++abi), which is distributed under the terms of the Apache License v2.0 with LLVM Exceptions.
+WebCore.framework's GStreamer FDK AAC plug-in (libgstfdkaac) includes the Fraunhofer FDK AAC Codec Library for Android, which is subject to the license reproduced below under "Fraunhofer FDK AAC".
 
-The closed-caption GStreamer plug-in and the PDF library (libwk_pdf) include the Rust crates listed below under "Rust crate".
+Two of WebCore.framework's GStreamer plug-ins include code licensed under the GNU General Public License (GPL), version 2 or later, and are distributed under the same terms: libgstx264, which includes x264, and libgstmpegpsmux, which includes a bit writer from the VideoLAN project. No other part of this product is distributed under the GPL.
+
+The text of the GPL, version 2, is reproduced below under "x264" and "GNU General Public License, version 2".
+
+WebCore.framework includes Mozilla's Readability, which is licensed under the Apache License 2.0, reproduced below under "Readability".
+
+Portions of WebKit, the Readerable.js script from Firefox included in WebCore.framework, and the closed-caption GStreamer plug-in are licensed under the Mozilla Public License 2.0, reproduced below under "Mozilla Public License 2.0" and "Rust crate gst-plugin-closedcaption 0.15.2 (MPL-2.0)".
+
+The 32-bit (i386) code of JavaScriptCore, WebCore, WebKit and WebKit2 is unmodified code from OS X 10.9.5. Its source code is the Safari-537.78.2 tag in the repository above, and its licenses are reproduced below under "OS X 10.9.5 WebKit (32-bit code)". WebKit.framework's localized panels and BridgeSupport file, and the OS X 10.9.5 translations in WebCore.framework's localized strings, are Apple software and are not covered by the licenses below.
+
+The Web Clip widget, including the 32-bit code of its plug-in (WebClip) but not the plug-in's 64-bit code, is Apple software from OS X 10.9.5, modified by Aqua WebKit, and is not covered by the licenses below.
+
+JavaScriptCore.framework includes the LLVM C++ runtime (libc++ and libc++abi, with portions of LLVM's libc and libunwind), which is licensed under the Apache License v2.0 with LLVM Exceptions, reproduced below under "LLVM runtime libraries (libc++, libc++abi, libc, libunwind)".
+
+JavaScriptCore.framework includes ICU (libicucore), which is licensed under the Unicode License v3, reproduced below under "ICU".
+
+The closed-caption GStreamer plug-in and the PDF library (libwk_pdf) include Rust crates, including the Rust standard library, whose licenses are reproduced below.
 
 NOTICE OF COMBINED LIBRARIES
 
 This notice is given under section 7(b) of the LGPL, version 2.1, and section 5(b) of the LGPL, version 3.
 
-JavaScriptCore, WebKit, WebKit2, WebCore, and each other library in this product that is distributed under the terms of the LGPL are combined libraries. Part of each is a work based on a library distributed under the terms of the LGPL, and part is other library facilities: the Aqua WebKit polyfill layer (AquaWebKitSupport/polyfill in the source code). Part of the polyfill layer is distributed under the terms of the Apple Public Source License 2.0, reproduced below under "Polyfill layer".
+JavaScriptCore, WebKit, WebKit2, WebCore, and each other library in this product that is distributed under the terms of the LGPL are combined libraries. Part of each is a work based on a library distributed under the terms of the LGPL, and part is other library facilities: the Aqua WebKit polyfill layer (AquaWebKitSupport/polyfill in the source code). Part of the polyfill layer is licensed under the Apple Public Source License 2.0, reproduced below under "Polyfill layer (MacPorts legacy support)".
 
 The uncombined form of each such work is available in source code form: for WebKit, from the repository above; for every other library, as its upstream release with the patches in AquaWebKitSupport/deps/patches.
 
