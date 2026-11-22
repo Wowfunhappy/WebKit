@@ -178,9 +178,8 @@ void MozillaPushServiceConnection::updateProcessLifecycleAssertion()
 
 void MozillaPushServiceConnection::disconnectSocket()
 {
-    // These name deliveries on a socket that is going away; the server still holds every
-    // one of them and replays them after the next hello, under fresh receipts.
-    m_unacknowledgedMessages.clear();
+    for (auto& delivery : m_deliveries.values())
+        delivery.isOnCurrentSocket = false;
     m_connectionAttemptTimer.stop();
     m_keepAliveTimer.stop();
     if (m_socket) {
@@ -368,6 +367,7 @@ void MozillaPushServiceConnection::handleHelloReply(NSDictionary *reply)
         // the now-dead subscriptions from its database.
         RELEASE_LOG(Push, "MozillaPushServiceConnection: server assigned new uaid; invalidating %u channels", m_channelToTopic.size());
         m_channelToTopic.clear();
+        m_deliveries.clear();
         m_uaid = WTF::move(newUaid);
         savePersistentState();
     }
@@ -502,6 +502,7 @@ void MozillaPushServiceConnection::unsubscribe(const String& topic, const Vector
     // The channel is gone locally no matter how the server responds; a stale entry would
     // only resurrect on the next hello and get pruned again.
     m_channelToTopic.remove(channelID);
+    forgetAcknowledgedDeliveries(channelID);
     savePersistentState();
 
     sendJSONMessage(@{
@@ -550,6 +551,16 @@ void MozillaPushServiceConnection::handleNotification(NSDictionary *reply)
     id version = reply[@"version"];
     if (!channelID.length)
         return;
+
+    // A replay of a message the daemon has already been handed.
+    for (auto& delivery : m_deliveries.values()) {
+        if (delivery.channelID != String { channelID } || ![delivery.version.get() isEqual:version])
+            continue;
+        delivery.isOnCurrentSocket = true;
+        if (delivery.disposition)
+            sendAckForChannel(channelID, version, *delivery.disposition);
+        return;
+    }
 
     // The server holds its copy of a message until it is acknowledged, so an
     // acknowledgement is a statement that this client has taken responsibility for the
@@ -617,18 +628,46 @@ void MozillaPushServiceConnection::handleNotification(NSDictionary *reply)
     // the server's copy -- until a client has taken it, so that a daemon that exits while
     // the browser is closed leaves the message to be replayed rather than losing it.
     auto receipt = ++m_lastPushMessageReceipt;
-    m_unacknowledgedMessages.set(receipt, UnacknowledgedMessage { String { channelID }, version });
+    m_deliveries.set(receipt, Delivery { String { channelID }, version, true, std::nullopt, 0 });
     didReceivePushMessage(topic.createNSString().get(), userInfo.get(), receipt);
 }
 
 void MozillaPushServiceConnection::acknowledgePushMessage(PushMessageReceipt receipt, PushMessageDisposition disposition)
 {
-    auto iterator = m_unacknowledgedMessages.find(receipt);
-    if (iterator == m_unacknowledgedMessages.end())
+    auto iterator = m_deliveries.find(receipt);
+    if (iterator == m_deliveries.end())
         return;
-    auto message = iterator->value;
-    m_unacknowledgedMessages.remove(iterator);
-    sendAckForChannel(message.channelID.createNSString().get(), message.version.get(), disposition);
+    auto& delivery = iterator->value;
+    delivery.disposition = disposition;
+    delivery.acknowledgementOrder = ++m_lastAcknowledgementOrder;
+    if (delivery.isOnCurrentSocket)
+        sendAckForChannel(delivery.channelID.createNSString().get(), delivery.version.get(), disposition);
+    if (!m_channelToTopic.contains(delivery.channelID)) {
+        m_deliveries.remove(iterator);
+        return;
+    }
+    forgetOldestAcknowledgedDeliveries(String { delivery.channelID });
+}
+
+void MozillaPushServiceConnection::forgetOldestAcknowledgedDeliveries(const String& channelID)
+{
+    Vector<std::pair<uint64_t, PushMessageReceipt>> acknowledged;
+    for (auto& entry : m_deliveries) {
+        if (entry.value.disposition && entry.value.channelID == channelID)
+            acknowledged.append({ entry.value.acknowledgementOrder, entry.key });
+    }
+    if (acknowledged.size() <= maxAcknowledgedDeliveriesPerChannel)
+        return;
+    std::ranges::sort(acknowledged);
+    for (size_t i = 0; i < acknowledged.size() - maxAcknowledgedDeliveriesPerChannel; ++i)
+        m_deliveries.remove(acknowledged[i].second);
+}
+
+void MozillaPushServiceConnection::forgetAcknowledgedDeliveries(const String& channelID)
+{
+    m_deliveries.removeIf([&](auto& entry) {
+        return entry.value.disposition && entry.value.channelID == channelID;
+    });
 }
 
 void MozillaPushServiceConnection::sendAckForChannel(NSString *channelID, id version, PushMessageDisposition disposition)
@@ -688,6 +727,7 @@ void MozillaPushServiceConnection::setTopicLists(TopicLists&& topicLists)
         for (auto& channelID : staleChannels) {
             RELEASE_LOG(Push, "MozillaPushServiceConnection: unregistering channel with no matching subscription");
             m_channelToTopic.remove(channelID);
+            forgetAcknowledgedDeliveries(channelID);
             if (m_state == State::Connected) {
                 sendJSONMessage(@{
                     @"messageType": @"unregister",

@@ -131,15 +131,25 @@ private:
     String m_uaid;
     HashMap<String, String> m_channelToTopic;
 
-    // Messages handed to the daemon that the server still holds a copy of, keyed by the
-    // receipt that will acknowledge them. Dropped wholesale on disconnect: the server
-    // replays everything unacknowledged after the next hello, so the old receipts name
-    // deliveries that are about to arrive again.
-    struct UnacknowledgedMessage {
+    // Messages handed to the daemon, keyed by the receipt that acknowledges them. The server
+    // replays everything it has not seen acknowledged after each hello, under the same
+    // channel and version, and never confirms an acknowledgement. A delivery therefore
+    // outlives both its socket and its acknowledgement: a replay puts it back on the wire
+    // and repeats the acknowledgement it already has, and only a delivery with none reaches
+    // the daemon. Acknowledged deliveries are remembered for as long as their channel is,
+    // up to the reference client's dom.push.maxRecentMessageIDsPerSubscription each.
+    struct Delivery {
         String channelID;
         RetainPtr<id> version;
+        bool isOnCurrentSocket { true };
+        std::optional<PushMessageDisposition> disposition;
+        uint64_t acknowledgementOrder { 0 };
     };
-    HashMap<PushMessageReceipt, UnacknowledgedMessage> m_unacknowledgedMessages;
+    static constexpr unsigned maxAcknowledgedDeliveriesPerChannel = 100;
+    void forgetOldestAcknowledgedDeliveries(const String& channelID);
+    void forgetAcknowledgedDeliveries(const String& channelID);
+    HashMap<PushMessageReceipt, Delivery> m_deliveries;
+    uint64_t m_lastAcknowledgementOrder { 0 };
     PushMessageReceipt m_lastPushMessageReceipt { noPushMessageReceipt };
 
     Deque<PendingSubscribe> m_pendingSubscribes;
