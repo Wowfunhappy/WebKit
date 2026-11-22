@@ -152,10 +152,6 @@ void WebPreferences::platformInitializeStore()
             registerDefaultBoolValueForKey(WebPreferencesKey::mediaSessionPlaylistEnabledKey(), true);
         }
 
-        // AQUAWEBKIT: the legacy WKPreferences surface has no requestIdleCallback key, so the store
-        // takes it on here as an initial value a client can still override.
-        m_store.setBoolValueForKey(WebPreferencesKey::requestIdleCallbackEnabledKey(), true);
-
         // AQUAWEBKIT: EnhancedSecurity heuristics are off in this product: they would move every
         // plain-http, non-loopback main-frame navigation into a separate WebContent.EnhancedSecurity
         // process. Seeded before the FOR_EACH_DEFAULT_OVERRIDABLE loop below, so an NSUserDefaults override
