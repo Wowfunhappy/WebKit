@@ -75,10 +75,10 @@ set(ICU_DATA_LIBRARY "${AQUAWEBKIT_DEPS}/lib/libicucore.78.dylib" CACHE FILEPATH
 
 # The bundle version is Version.xcconfig's Production one, the system version prefix (x for macOS 10.x)
 # before FULL_VERSION, followed by .AQUAWEBKIT_REVISION, this port's revision; the short version is
-# Version.xcconfig's Production one, the prefix before MAJOR_VERSION (9625.2.8.11.9.1 and 9625 on 10.9).
+# Version.xcconfig's Production one, the prefix before MAJOR_VERSION (9625.2.8.11.9.2 and 9625 on 10.9).
 # The frameworks take them from CMake's MACOSX_FRAMEWORK_* variables, and the XPC services from
 # WEBKIT_VERSION and WEBKIT_VERSION_MAJOR.
-set(AQUAWEBKIT_REVISION 1)
+set(AQUAWEBKIT_REVISION 2)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/Configurations/Version.xcconfig")
 file(STRINGS "${CMAKE_SOURCE_DIR}/Configurations/Version.xcconfig" _aquawebkit_version_lines
     REGEX "^(MAJOR|MINOR|TINY|MICRO|NANO)_VERSION = [0-9]+;")
