@@ -189,6 +189,7 @@ NetworkSession::NetworkSession(NetworkProcess& networkProcess, const NetworkSess
     // to the UI process; see its constructor and the announce below.
     // , m_notificationManager(NetworkNotificationManager::create(parameters.sessionID.isEphemeral() ? String { } : parameters.webPushMachServiceName, configurationWithHostAuditToken(networkProcess, parameters.webPushDaemonConnectionConfiguration), networkProcess))
     , m_notificationManager(NetworkNotificationManager::create(parameters.sessionID, parameters.sessionID.isEphemeral() ? String { } : parameters.webPushMachServiceName, configurationWithHostAuditToken(networkProcess, parameters.webPushDaemonConnectionConfiguration), networkProcess))
+    , m_allowsSilentPushes(parameters.allowsSilentPushes) // AQUAWEBKIT: see NetworkProcess::processPushMessage.
 #endif
 #if ENABLE(DECLARATIVE_WEB_PUSH)
     , m_isDeclarativeWebPushEnabled(parameters.isDeclarativeWebPushEnabled)

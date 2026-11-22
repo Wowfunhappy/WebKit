@@ -3095,7 +3095,9 @@ void NetworkProcess::processPushMessage(PAL::SessionID sessionID, WebPushMessage
         protect(session->ensureSWServer())->processPushMessage(WTF::move(pushMessage.pushData), WTF::move(pushMessage.notificationPayload), WTF::move(pushMessage.registrationURL), [this, protectedThis = Ref { *this }, sessionID, origin = WTF::move(origin), scope = WTF::move(scope), callback = WTF::move(callback), isDeclarative, builtInNotficationsEnabled](bool result, std::optional<WebCore::NotificationPayload>&& resultPayload) mutable {
             // When using built-in notifications, we expect clients to use getPendingPushMessage, which automatically tracks silent push counts within webpushd.
             if (!builtInNotficationsEnabled &&!isDeclarative && !result) {
-                if (CheckedPtr session = networkSession(sessionID)) {
+                // AQUAWEBKIT: an app whose AquaWebKitAllowsSilentPushes default is on has no silent push quota.
+                // if (CheckedPtr session = networkSession(sessionID)) {
+                if (CheckedPtr session = networkSession(sessionID); session && !session->allowsSilentPushes()) {
                     session->notificationManager().incrementSilentPushCount(WTF::move(origin), [scope = WTF::move(scope), callback = WTF::move(callback), result](unsigned newSilentPushCount) mutable {
                         RELEASE_LOG_ERROR(Push, "Push message for scope %" SENSITIVE_LOG_STRING " not handled properly; new silent push count: %u", scope.utf8().data(), newSilentPushCount);
                         callback(result, std::nullopt);

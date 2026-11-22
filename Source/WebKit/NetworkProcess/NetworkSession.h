@@ -307,6 +307,7 @@ public:
 
 #if ENABLE(WEB_PUSH_NOTIFICATIONS)
     NetworkNotificationManager& notificationManager() { return m_notificationManager.get(); }
+    bool allowsSilentPushes() const { return m_allowsSilentPushes; } // AQUAWEBKIT: see NetworkProcess::processPushMessage.
 #endif
 
     const Vector<WebCore::SecurityOriginData>& mockPushSubscriptionOriginsForTesting() const { return m_mockPushSubscriptionOriginsForTesting; }
@@ -469,6 +470,7 @@ protected:
     Vector<WebCore::SecurityOriginData> m_mockPushSubscriptionOriginsForTesting;
 #if ENABLE(WEB_PUSH_NOTIFICATIONS)
     const Ref<NetworkNotificationManager> m_notificationManager;
+    const bool m_allowsSilentPushes; // AQUAWEBKIT: see NetworkProcess::processPushMessage.
 #endif
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
     std::optional<int64_t> m_bytesPerSecondLimit;

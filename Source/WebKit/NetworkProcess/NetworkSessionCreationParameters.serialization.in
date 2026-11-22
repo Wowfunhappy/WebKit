@@ -76,6 +76,8 @@ enum class WebKit::AllowsCellularAccess : bool;
     String pcmMachServiceName;
     String webPushMachServiceName;
     String webPushPartitionString;
+    # AQUAWEBKIT: the embedding app's AquaWebKitAllowsSilentPushes default.
+    bool allowsSilentPushes;
     bool enablePrivateClickMeasurementDebugMode;
     bool isOptInCookiePartitioningEnabled;
     bool shouldSendPrivateTokenIPCForTesting;

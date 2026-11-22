@@ -176,6 +176,17 @@ command-line tool) and its SHA-256 digest,
 Quit and reopen the app for the change to take effect. `defaults delete com.example.App
 AquaWebKitUsesSystemCookieJar` shares Safari's cookies again.
 
+## Letting an app's sites receive silent pushes
+
+WebKit removes a site's push subscription after three pushes whose `push` event ends without the
+service worker showing a notification. An app that turns its user default `AquaWebKitAllowsSilentPushes`
+on keeps subscriptions through such pushes, for the sites in its own web views:
+
+    defaults write com.example.App AquaWebKitAllowsSilentPushes -bool true
+
+An app can register the default itself, before it creates a web view. Quit and reopen the app for a
+change to take effect.
+
 ## JavaScriptCore options
 
 Every 64-bit process that runs this JavaScriptCore for an app (the app itself, including Safari's

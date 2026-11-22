@@ -167,6 +167,7 @@ void WebsiteDataStore::platformSetNetworkParameters(WebsiteDataStoreParameters& 
 #endif
 
     RetainPtr defaults = [NSUserDefaults standardUserDefaults];
+    parameters.networkSessionParameters.allowsSilentPushes = [defaults boolForKey:@"AquaWebKitAllowsSilentPushes"]; // AQUAWEBKIT: see NetworkProcess::processPushMessage.
     bool shouldLogCookieInformation = false;
     auto sameSiteStrictEnforcementEnabled = WebCore::SameSiteStrictEnforcementEnabled::No;
     auto firstPartyWebsiteDataRemovalMode = WebCore::FirstPartyWebsiteDataRemovalMode::AllButCookies;

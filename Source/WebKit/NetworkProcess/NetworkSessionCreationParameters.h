@@ -104,6 +104,7 @@ struct NetworkSessionCreationParameters {
     String pcmMachServiceName;
     String webPushMachServiceName;
     String webPushPartitionString;
+    bool allowsSilentPushes { false }; // AQUAWEBKIT: the embedding app's AquaWebKitAllowsSilentPushes default.
     bool enablePrivateClickMeasurementDebugMode { false };
     bool isOptInCookiePartitioningEnabled { false };
     bool shouldSendPrivateTokenIPCForTesting { false };
