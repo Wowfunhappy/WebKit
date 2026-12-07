@@ -229,10 +229,17 @@ Expected<FileSystemSyncAccessHandleInfo, FileSystemStorageError> FileSystemStora
     if (!ipcHandle)
         return makeUnexpected(FileSystemStorageError::BackendNotSupported);
 
+    // AQUAWEBKIT: 10.9's sandbox checks file-write-data against the file's path on ftruncate() of the descriptor the web process holds, so the web process also gets a read-write extension for this one file.
+    auto sandboxExtension = SandboxExtension::createHandle(m_path, SandboxExtension::Type::ReadWrite);
+    if (!sandboxExtension) {
+        manager->releaseLockForFile(m_path);
+        return makeUnexpected(FileSystemStorageError::Unknown);
+    }
+
     ASSERT(!m_activeSyncAccessHandle);
     m_activeSyncAccessHandle = SyncAccessHandleInfo { WebCore::FileSystemSyncAccessHandleIdentifier::generate() };
     uint64_t initialCapacity = valueOrDefault(FileSystem::fileSize(m_path));
-    return FileSystemSyncAccessHandleInfo { m_activeSyncAccessHandle->identifier, WTF::move(*ipcHandle), initialCapacity };
+    return FileSystemSyncAccessHandleInfo { m_activeSyncAccessHandle->identifier, WTF::move(*ipcHandle), initialCapacity, WTF::move(*sandboxExtension) }; // AQUAWEBKIT: passes the extension issued above.
 }
 
 std::optional<FileSystemStorageError> FileSystemStorageHandle::closeSyncAccessHandle(WebCore::FileSystemSyncAccessHandleIdentifier accessHandleIdentifier)

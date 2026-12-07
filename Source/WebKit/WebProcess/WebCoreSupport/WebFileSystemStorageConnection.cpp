@@ -65,6 +65,12 @@ void WebFileSystemStorageConnection::connectionClosed()
 {
     m_connection = nullptr;
 
+    // AQUAWEBKIT: the access handles' sandbox extensions end with the connection.
+    m_handlesCreatingSyncAccessHandles.clear();
+    auto syncAccessHandleSandboxExtensions = std::exchange(m_syncAccessHandleSandboxExtensions, { });
+    for (auto& entry : syncAccessHandleSandboxExtensions.values())
+        entry.second->revoke();
+
     for (auto identifier : m_syncAccessHandles.keys())
         invalidateAccessHandle(identifier);
 
@@ -75,6 +81,15 @@ void WebFileSystemStorageConnection::connectionClosed()
 
 void WebFileSystemStorageConnection::closeHandle(WebCore::FileSystemHandleIdentifier identifier)
 {
+    // AQUAWEBKIT: Networking ends the handle's access handle here, created or not, so its sandbox extension ends too.
+    m_handlesCreatingSyncAccessHandles.removeAll(identifier);
+    m_syncAccessHandleSandboxExtensions.removeIf([&](auto& entry) {
+        if (entry.value.first != identifier)
+            return false;
+        entry.value.second->revoke();
+        return true;
+    });
+
     RefPtr connection = m_connection;
     if (!connection)
         return;
@@ -169,16 +184,25 @@ void WebFileSystemStorageConnection::createSyncAccessHandle(WebCore::FileSystemH
     if (!connection)
         return completionHandler(WebCore::Exception { WebCore::ExceptionCode::UnknownError, "Connection is lost"_s });
 
-    connection->sendWithAsyncReply(Messages::NetworkStorageManager::CreateSyncAccessHandle(identifier), [completionHandler = WTF::move(completionHandler)](auto result) mutable {
+    // AQUAWEBKIT: a handle closed while this create is in flight gets no sandbox extension from its reply.
+    m_handlesCreatingSyncAccessHandles.add(identifier);
+    connection->sendWithAsyncReply(Messages::NetworkStorageManager::CreateSyncAccessHandle(identifier), [protectedThis = Ref { *this }, identifier, completionHandler = WTF::move(completionHandler)](auto result) mutable {
+        // AQUAWEBKIT: holds the file's read-write sandbox extension until the access handle closes (see FileSystemSyncAccessHandleInfo.h).
+        bool handleIsOpen = protectedThis->m_handlesCreatingSyncAccessHandles.contains(identifier);
+        protectedThis->m_handlesCreatingSyncAccessHandles.remove(identifier);
         if (!result)
             return completionHandler(convertToException(result.error()));
 
+        if (RefPtr sandboxExtension = handleIsOpen ? SandboxExtension::create(WTF::move(result->sandboxExtension)) : nullptr; sandboxExtension && sandboxExtension->consume()) // AQUAWEBKIT: see above.
+            protectedThis->m_syncAccessHandleSandboxExtensions.add(*result->identifier, std::pair { identifier, sandboxExtension.releaseNonNull() });
         completionHandler(WebCore::FileSystemStorageConnection::SyncAccessHandleInfo { *result->identifier, result->handle.release(), result->capacity });
     });
 }
 
 void WebFileSystemStorageConnection::closeSyncAccessHandle(WebCore::FileSystemHandleIdentifier identifier, WebCore::FileSystemSyncAccessHandleIdentifier accessHandleIdentifier, FileSystemStorageConnection::EmptyCallback&& completionHandler)
 {
+    revokeSyncAccessHandleSandboxExtension(accessHandleIdentifier); // AQUAWEBKIT: releases the extension taken in createSyncAccessHandle.
+
     RefPtr connection = m_connection;
     if (!connection)
         return completionHandler();
@@ -264,8 +288,20 @@ void WebFileSystemStorageConnection::unregisterSyncAccessHandle(WebCore::FileSys
     m_syncAccessHandles.remove(identifier);
 }
 
+// AQUAWEBKIT: releases the sandbox extension createSyncAccessHandle took for this access handle.
+void WebFileSystemStorageConnection::revokeSyncAccessHandleSandboxExtension(WebCore::FileSystemSyncAccessHandleIdentifier identifier)
+{
+    auto iterator = m_syncAccessHandleSandboxExtensions.find(identifier);
+    if (iterator == m_syncAccessHandleSandboxExtensions.end())
+        return;
+    iterator->value.second->revoke();
+    m_syncAccessHandleSandboxExtensions.remove(iterator);
+}
+
 void WebFileSystemStorageConnection::invalidateAccessHandle(WebCore::FileSystemSyncAccessHandleIdentifier identifier)
 {
+    revokeSyncAccessHandleSandboxExtension(identifier); // AQUAWEBKIT: Networking has ended this access handle.
+
     if (auto contextIdentifier = m_syncAccessHandles.get(identifier)) {
         WebCore::ScriptExecutionContext::postTaskTo(contextIdentifier, [identifier](auto& context) mutable {
             // FIXME: We should not have to list FileSystemStorageConnection here.

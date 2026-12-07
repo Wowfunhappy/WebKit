@@ -27,7 +27,9 @@
 
 #include "Connection.h"
 #include "FileSystemStorageError.h"
+#include "SandboxExtension.h" // AQUAWEBKIT: holds sync access handles' sandbox extensions.
 #include <WebCore/FileSystemStorageConnection.h>
+#include <wtf/HashCountedSet.h> // AQUAWEBKIT: see m_handlesCreatingSyncAccessHandles.
 
 namespace IPC {
 class Connection;
@@ -85,9 +87,12 @@ private:
 
     void invalidateWritable(WebCore::FileSystemWritableFileStreamIdentifier);
     void errorWritable(WebCore::ScriptExecutionContextIdentifier, WebCore::FileSystemWritableFileStreamIdentifier);
+    void revokeSyncAccessHandleSandboxExtension(WebCore::FileSystemSyncAccessHandleIdentifier); // AQUAWEBKIT: see createSyncAccessHandle.
 
     HashMap<WebCore::FileSystemSyncAccessHandleIdentifier, WebCore::ScriptExecutionContextIdentifier> m_syncAccessHandles;
     HashMap<WebCore::FileSystemWritableFileStreamIdentifier, WebCore::ScriptExecutionContextIdentifier> m_writableIdentifiers;
+    HashMap<WebCore::FileSystemSyncAccessHandleIdentifier, std::pair<WebCore::FileSystemHandleIdentifier, Ref<SandboxExtension>>> m_syncAccessHandleSandboxExtensions; // AQUAWEBKIT: see createSyncAccessHandle.
+    HashCountedSet<WebCore::FileSystemHandleIdentifier> m_handlesCreatingSyncAccessHandles; // AQUAWEBKIT: see createSyncAccessHandle.
     RefPtr<IPC::Connection> m_connection;
 };
 

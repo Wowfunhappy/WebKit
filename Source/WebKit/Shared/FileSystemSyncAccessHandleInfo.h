@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "SandboxExtension.h" // AQUAWEBKIT: the access handle carries the file's read-write sandbox extension.
 #include "SharedFileHandle.h"
 #include <WebCore/FileSystemSyncAccessHandleIdentifier.h>
 #include <wtf/Markable.h>
@@ -35,6 +36,7 @@ struct FileSystemSyncAccessHandleInfo {
     Markable<WebCore::FileSystemSyncAccessHandleIdentifier> identifier;
     IPC::SharedFileHandle handle;
     uint64_t capacity { 0 };
+    SandboxExtension::Handle sandboxExtension; // AQUAWEBKIT: 10.9's sandbox checks file-write-data against the path on ftruncate() of an open descriptor.
 };
 
 } // namespace WebKit
