@@ -1994,6 +1994,9 @@ echo "==== wk_pdf (hayro 0.9.0) ===="
         -C link-arg=-Wl,-headerpad_max_install_names
         -C link-arg=-Wl,-install_name,@rpath/libwk_pdf.dylib
     )
+    # rustc links a cdylib with -dead_strip, which drops the force-loaded members nothing in the crate
+    # calls. Each archive symbol named as a root keeps the whole archive, as in every other carrier.
+    while read -r s; do rust_flags+=(-C "link-arg=-Wl,-u,_$s"); done < "$GAP_SYMBOLS"
     CARGO_ENCODED_RUSTFLAGS=$(IFS=$'\037'; printf '%s' "${rust_flags[*]}")
     export CARGO_ENCODED_RUSTFLAGS
     cd "$REPO/AquaWebKitSupport/source/WebCore/platform/graphics/hayro" || exit 1
