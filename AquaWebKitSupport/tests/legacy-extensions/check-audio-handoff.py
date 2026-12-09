@@ -86,7 +86,7 @@ for i in range(0, len(data), 188):
 assert audio_packets
 pcm = out / (args.selection + '.f32')
 gst = rig.parents[2] / 'AquaWebKitSupport/deps/build/bin/gst-launch-1.0'
-subprocess.run([str(gst), '-q', 'filesrc', 'location=' + str(media), '!', 'tsdemux', '!', 'aacparse', '!', 'avdec_aac', '!', 'audioconvert', '!', 'audio/x-raw,format=F32LE,rate=48000,channels=1', '!', 'filesink', 'location=' + str(pcm)], env=dict(os.environ, GST_REGISTRY_FORK='no'), check=True, timeout=30)
+subprocess.run([str(gst), '-q', 'filesrc', 'location=' + str(media), '!', 'tsdemux', '!', 'aacparse', '!', 'avdec_aac', '!', 'audioconvert', '!', 'audio/x-raw,format=F32LE,rate=48000,channels=1', '!', 'filesink', 'location=' + str(pcm)], env=dict(os.environ, AQUAWEBKIT_GST_REGISTRY_FORK='no'), check=True, timeout=30)
 samples = array.array('f', pcm.read_bytes())[2048:]
 assert len(samples) > 12000
 if args.selection == 'disabled':

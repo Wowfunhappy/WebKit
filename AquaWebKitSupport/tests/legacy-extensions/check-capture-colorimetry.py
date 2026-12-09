@@ -78,7 +78,7 @@ def mean_brightness(path):
 
 VIDEO = 'videotestsrc num-buffers={} pattern=smpte ! video/x-raw,format=NV12,width=640,height=360,framerate=30/1,colorimetry={} ! x264enc speed-preset=ultrafast key-int-max=30 bitrate=1500 ! video/x-h264,profile=main ! h264parse'
 AUDIO = 'audiotestsrc num-buffers={} samplesperbuffer=1024 ! audio/x-raw,rate=48000,channels=2 ! fdkaacenc bitrate=128000'
-env = dict(os.environ, GST_REGISTRY_FORK='no')
+env = dict(os.environ, AQUAWEBKIT_GST_REGISTRY_FORK='no')
 
 
 def generate(pipeline):

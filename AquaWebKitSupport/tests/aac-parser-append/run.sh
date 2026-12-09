@@ -13,7 +13,7 @@ fi
     -I"$AAC_DEPS/include/gstreamer-1.0" -I"$AAC_DEPS/include/glib-2.0" -I"$AAC_DEPS/lib/glib-2.0/include" \
     -L"$AAC_DEPS/lib" -Wl,-rpath,"$AAC_DEPS/lib" -lgstapp-1.0 -lgstbase-1.0 -lgstreamer-1.0 \
     -lgstpbutils-1.0 -lgobject-2.0 -lglib-2.0 -o "$OUT/aac-parser-append" >> /tmp/wk_build.log 2>&1
-export GST_REGISTRY_FORK=no GST_PLUGIN_PATH="$AAC_DEPS/lib/gstreamer-1.0"
+export AQUAWEBKIT_GST_REGISTRY_FORK=no AQUAWEBKIT_GST_PLUGIN_PATH="$AAC_DEPS/lib/gstreamer-1.0"
 FIXTURE="$ROOT/LayoutTests/media/media-source/content/test-adts.aac"
 for chunk in 0 1 17 235 4096; do
     "$OUT/aac-parser-append" "$FIXTURE" "$chunk" complete

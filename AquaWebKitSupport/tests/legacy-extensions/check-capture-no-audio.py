@@ -101,7 +101,7 @@ for name, buffers in (('no-audio', 1800), ('no-audio-short', 240)):
     subprocess.run([str(gst), '-q', '-e'] + (f'mp4mux name=mux fragment-duration=2000 streamable=true ! filesink location={media / (name + ".mp4")} '
         f'videotestsrc num-buffers={buffers} pattern=smpte ! video/x-raw,format=NV12,width=640,height=360,framerate=30/1 '
         '! x264enc speed-preset=ultrafast key-int-max=60 bitrate=1500 ! video/x-h264,profile=main ! h264parse ! queue ! mux.video_0').split(),
-        env=dict(os.environ, GST_REGISTRY_FORK='no'), check=True)
+        env=dict(os.environ, AQUAWEBKIT_GST_REGISTRY_FORK='no'), check=True)
 
 # Thirty seconds into playback, then through the source's end.
 open_page('no-audio.mp4', 30)

@@ -93,8 +93,8 @@ def main():
     if plist.exists() and plistlib.loads(plist.read_bytes()).get('CFBundleIdentifier') != IDENTIFIER:
         raise ValueError('Output belongs to another extension')
     gst = args.gst_prefix / 'bin/gst-launch-1.0'
-    env = dict(os.environ, GST_REGISTRY_FORK='no',
-               GST_PLUGIN_SYSTEM_PATH_1_0=str(args.gst_prefix / 'lib/gstreamer-1.0'))
+    env = dict(os.environ, AQUAWEBKIT_GST_REGISTRY_FORK='no',
+               AQUAWEBKIT_GST_PLUGIN_SYSTEM_PATH=str(args.gst_prefix / 'lib/gstreamer-1.0'))
     def run(name, pipeline):
         process = subprocess.run([str(gst), '-e', '-m'] + pipeline, env=env,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

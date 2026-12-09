@@ -52,10 +52,10 @@
 #                                          shared with @rpath install names
 #
 # Built with the in-tree clang-22 / 10.9 toolchain. Output lands in
-# AquaWebKitSupport/deps/build/{include,lib,bin} -- a gitignored artifact this script
+# AquaWebKitSupport/deps/build/{include,lib,bin,libexec,share} -- a gitignored artifact this script
 # regenerates. lib/ holds the static link libs plus the whole shared media runtime
 # (with lib/gstreamer-1.0 plugins); bin/ holds gst-inspect-1.0/gst-launch-1.0 for
-# running pipelines on this host. Downloaded source tarballs, build trees, the install prefix
+# running pipelines on this host, and libexec/ the plugin scanner they fork. Downloaded source tarballs, build trees, the install prefix
 # and its ccache live in the gitignored deps/work; vendored sources stay in Source/.
 #
 # Everything here compiles against the modern SDK with deployment target 10.9 (SDKROOT
@@ -110,6 +110,14 @@ SDK="${AQUAWEBKIT_SDK:-$(dirname "$REPO")/MacOSX26.1.sdk}"
 # numbers to WebKit's build as GSTREAMER_VERSION/GLIB_VERSION.
 GST_VER=1.28.7
 GLIB_VER=2.90.1
+
+# The Objective-C classes GLib and GStreamer define. The runtime's class namespace is process-wide,
+# and an application hosting WebKit can load its own copy of these libraries, so this runtime's
+# classes carry a private prefix. The Objective-C class names step fails on a class missing here.
+OBJC_PRIVATE_CLASSES="GNotificationCenterDelegate GstCocoaApplicationDelegate GstGLCAOpenGLLayer GstGLNSView
+    GstGLNSWindow GstGLView GstOSXVideoSinkWindow GstBufferObject GstWindowDelegate GstOSXVideoSinkObject
+    GstAVFAssetReader GstAVFVideoSrcImpl"
+OBJC_PRIVATE_CLASS_FLAGS=$(for c in $OBJC_PRIVATE_CLASSES; do printf ' -D%s=AquaWebKit_%s' "$c" "$c"; done)
 
 # The in-tree clang ships the libc++ dylibs but not its headers; those live in the SDK.
 # clang on Darwin reads SDKROOT as the default -isysroot, so this puts <memory>/<string>
@@ -212,7 +220,7 @@ fi
 LOCK_HELD=1
 echo $$ > "$LOCK_OWNER"
 
-# The collect step at the end replaces deps/build/{include,lib,bin}, which every WebKit link reads.
+# The collect step at the end replaces deps/build/{include,lib,bin,libexec,share}, which every WebKit link reads.
 # Candidates come from ps -axo pid=,command=, which lists every process with its full command line:
 # those whose command ends in a build.sh, resolved below against this checkout's.
 WEBKIT_BUILD="$REPO/AquaWebKitSupport/build.sh"
@@ -419,6 +427,7 @@ recipe_key() {
     case "$section" in *HTTPD_*)              printf 'HTTPD_INPUT_KEY=%s\n' "$HTTPD_INPUT_KEY";; esac
     case "$section" in *GST_VER*)             printf 'GST_VER=%s\n' "$GST_VER";; esac
     case "$section" in *GLIB_VER*)            printf 'GLIB_VER=%s\n' "$GLIB_VER";; esac
+    case "$section" in *OBJC_PRIVATE_CLASS_FLAGS*) printf 'OBJC_PRIVATE_CLASS_FLAGS=%s\n' "$OBJC_PRIVATE_CLASS_FLAGS";; esac
   } | /usr/bin/shasum -a 256 | awk '{ print $1 }'
 }
 
@@ -1206,6 +1215,10 @@ if prepare "$d"; then
     ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/glib-macos-deployment-target.patch" \
         && patch -p1 < "$HERE/patches/glib-macos-deployment-target.patch" ) \
       || { echo "GLib deployment-target patch failed to apply"; exit 1; }
+    # gio: module locations read under AQUAWEBKIT_ names. See patches/README.md.
+    ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/glib-private-gio-module-environment.patch" \
+        && patch -p1 < "$HERE/patches/glib-private-gio-module-environment.patch" ) \
+      || { echo "FATAL: GLib private GIO module environment patch failed to apply"; exit 1; }
     ( cd "$d/subprojects" && mkdir -p packagecache && cd packagecache \
       && fetch_cached https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.46/pcre2-10.46.tar.bz2 pcre2-10.46.tar.bz2 \
       && fetch_cached https://wrapdb.mesonbuild.com/v2/pcre2_10.46-1/get_patch pcre2_10.46-1_patch.zip \
@@ -1213,7 +1226,7 @@ if prepare "$d"; then
       && fetch_cached https://wrapdb.mesonbuild.com/v2/libffi_3.5.2-1/get_patch libffi_3.5.2-1_patch.zip \
       && fetch_cached https://github.com/frida/proxy-libintl/archive/refs/tags/0.5.tar.gz proxy-libintl-0.5.tar.gz ) || exit 1
     # Keep the pinned subprojects in the build graph even when their installed copies are present.
-    ( cd "$d" && "$MESON" setup b --prefix="$STAGE" --force-fallback-for=libpcre2-8,libffi \
+    ( cd "$d" && OBJCFLAGS="$OBJCFLAGS$OBJC_PRIVATE_CLASS_FLAGS" "$MESON" setup b --prefix="$STAGE" --force-fallback-for=libpcre2-8,libffi \
         -Ddefault_library=shared -Dbuildtype=release \
         -Dtests=false -Dglib_debug=disabled -Dman-pages=disabled -Ddocumentation=false \
         -Dintrospection=disabled ) || exit 1
@@ -1626,7 +1639,11 @@ if prepare "$d"; then
     ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gstreamer-preset-relocated-datadir.patch" \
         && patch -p1 < "$HERE/patches/gstreamer-preset-relocated-datadir.patch" ) \
       || { echo "gstreamer preset datadir patch failed to apply"; exit 1; }
-    ( cd "$d" && "$MESON" setup b --prefix="$STAGE" $GSTOPTS -Dintrospection=disabled \
+    # plugin, registry and helper locations read under AQUAWEBKIT_ names. See patches/README.md.
+    ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gstreamer-private-installation-environment.patch" \
+        && patch -p1 < "$HERE/patches/gstreamer-private-installation-environment.patch" ) \
+      || { echo "FATAL: gstreamer private installation environment patch failed to apply"; exit 1; }
+    ( cd "$d" && OBJCFLAGS="$OBJCFLAGS$OBJC_PRIVATE_CLASS_FLAGS" "$MESON" setup b --prefix="$STAGE" $GSTOPTS -Dintrospection=disabled \
         -Dtools=enabled -Dbenchmarks=disabled -Dlibunwind=disabled -Ddbghelp=disabled \
         -Dbash-completion=disabled ) || exit 1
     prepared "$d"
@@ -1681,9 +1698,13 @@ if prepare "$d"; then
     ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-base-playbin3-remove-text-output.patch" \
         && patch -p1 < "$HERE/patches/gst-plugins-base-playbin3-remove-text-output.patch" ) \
       || { echo "FATAL: gst-plugins-base playbin3 text output patch failed to apply"; exit 1; }
+    # caopengllayersink: the layer class looked up by its prefixed name. See patches/README.md.
+    ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-base-caopengllayersink-private-class-name.patch" \
+        && patch -p1 < "$HERE/patches/gst-plugins-base-caopengllayersink-private-class-name.patch" ) \
+      || { echo "FATAL: gst-plugins-base caopengllayersink class name patch failed to apply"; exit 1; }
     # gl-png and gl-jpeg build gloverlay, which loads an overlay picture from a file; WebKit has no
     # caller for it.
-    ( cd "$d" && "$MESON" setup b --prefix="$STAGE" $GSTOPTS -Dintrospection=disabled \
+    ( cd "$d" && OBJCFLAGS="$OBJCFLAGS$OBJC_PRIVATE_CLASS_FLAGS" "$MESON" setup b --prefix="$STAGE" $GSTOPTS -Dintrospection=disabled \
         -Dogg=enabled -Dvorbis=enabled -Dopus=enabled -Dorc=enabled -Dgl-png=disabled -Dgl-jpeg=disabled ) || exit 1
     prepared "$d"
 fi
@@ -1787,7 +1808,8 @@ if prepare "$d"; then
       || { echo "FATAL: gst-plugins-good hlsdemux2 PKCS7 padding patch failed to apply"; exit 1; }
     # matroska looks libbz2 up by a bare library and header search rather than pkg-config; the search
     # paths name the bzip2 above. png is disabled: WebCore decodes PNG itself.
-    ( cd "$d" && LDFLAGS="-L$STAGE/lib $LDFLAGS" CPPFLAGS="-I$STAGE/include" "$MESON" setup b --prefix="$STAGE" $GSTOPTS \
+    ( cd "$d" && LDFLAGS="-L$STAGE/lib $LDFLAGS" CPPFLAGS="-I$STAGE/include" OBJCFLAGS="$OBJCFLAGS$OBJC_PRIVATE_CLASS_FLAGS" \
+        "$MESON" setup b --prefix="$STAGE" $GSTOPTS \
         -Dvpx=enabled -Dflac=enabled -Dmpg123=enabled -Dosxaudio=enabled -Dosxvideo=enabled \
         -Dflx=disabled -Dy4m=disabled -Dauparse=disabled -Dmultipart=disabled \
         -Dorc=enabled -Dadaptivedemux2=enabled -Dhls-crypto=openssl -Dbz2=enabled -Dpng=disabled ) || exit 1
@@ -1883,7 +1905,7 @@ if prepare "$d"; then
     # aes is disabled: WebKit uses hlsdemux2's EVP decryption and has no aesenc/aesdec caller. hls is
     # disabled: HLS plays through hlsdemux2 (gst-plugins-good). bz2 is disabled: bz2dec/bz2enc register at
     # rank none, so nothing autoplugs them, and WebKit builds no pipeline with them.
-    ( cd "$d" && "$MESON" setup b --prefix="$STAGE" $GSTOPTS -Dintrospection=disabled -Dcurl=disabled \
+    ( cd "$d" && OBJCFLAGS="$OBJCFLAGS$OBJC_PRIVATE_CLASS_FLAGS" "$MESON" setup b --prefix="$STAGE" $GSTOPTS -Dintrospection=disabled -Dcurl=disabled \
         -Daes=disabled -Dhls=disabled -Ddash=disabled -Dsmoothstreaming=disabled -Dmxf=disabled -Dbz2=disabled \
         -Dpnm=disabled -Divfparse=disabled -Dmidi=disabled \
         -Dwebrtc=disabled -Dwebrtcdsp=disabled -Ddtls=disabled -Dsrtp=disabled -Dsctp=disabled \
@@ -2146,8 +2168,8 @@ rm -f "$GAP_RELINK"
 # Asked again immediately before the collect step replaces the tree those links read from.
 _refuse_under_webkit_build
 rm -f "$DEST/.recipes"
-rm -rf "$DEST/include" "$DEST/lib" "$DEST/bin" "$DEST/share"
-mkdir -p "$DEST/include" "$DEST/lib/gstreamer-1.0" "$DEST/bin" "$DEST/share/gstreamer-1.0"
+rm -rf "$DEST/include" "$DEST/lib" "$DEST/bin" "$DEST/libexec" "$DEST/share"
+mkdir -p "$DEST/include" "$DEST/lib/gstreamer-1.0" "$DEST/bin" "$DEST/libexec/gstreamer-1.0" "$DEST/share/gstreamer-1.0"
 # The element presets (x264enc's profile presets among them), in <prefix>/share beside lib, where a
 # relocated libgstreamer reads them.
 cp -Rp "$STAGE/share/gstreamer-1.0/presets" "$DEST/share/gstreamer-1.0/"
@@ -2326,10 +2348,13 @@ for l in "$STAGE"/lib/*.dylib; do
     ln -sf "$cname" "$DEST/lib/$base"
   fi
 done
-# gst-inspect-1.0 and gst-launch-1.0, for running pipelines against the deployed runtime
+# gst-inspect-1.0 and gst-launch-1.0, for running pipelines against the deployed runtime, and the
+# plugin scanner they fork, where the relocated libgstreamer looks for it: libexec/gstreamer-1.0 beside lib.
 for t in gst-inspect-1.0 gst-launch-1.0; do
   collect_tool "$STAGE/bin/$t"
 done
+cp "$STAGE/libexec/gstreamer-1.0/gst-plugin-scanner" "$DEST/libexec/gstreamer-1.0/"
+normalize "$DEST/libexec/gstreamer-1.0/gst-plugin-scanner" "@executable_path/../../lib"
 
 collect_tool "$STAGE/libexec/curl"
 
@@ -2434,6 +2459,19 @@ if [ ! -f "$f" ]; then
 fi
 echo "  spdx $SPDX_RELEASE ($SPDX_TEXTS), v8 $V8_LICENSE_TAG, dart $DART_LICENSE_TAG, go $GO_LICENSE_TAG"
 
+echo "==== Objective-C class names ===="
+# Every Objective-C class a deployed library defines carries the AquaWebKit_ prefix OBJC_PRIVATE_CLASSES
+# gives it.
+unprefixed=$(set -e; for f in "$DEST"/lib/*.dylib "$DEST"/lib/gstreamer-1.0/*.dylib; do
+    "$NMBIN" -U "$f" | awk -v f="${f#"$DEST"/}" '$NF ~ /^_OBJC_CLASS_\$_/ {
+        n = $NF; sub(/^_OBJC_CLASS_\$_/, "", n); if (n !~ /^AquaWebKit_/) print "  " f ": " n }'
+done) || exit 1
+if [ -n "$unprefixed" ]; then
+    echo "FATAL: Objective-C classes missing from OBJC_PRIVATE_CLASSES:" >&2
+    echo "$unprefixed" >&2
+    exit 1
+fi
+
 echo "==== undefined references ===="
 # Every undefined symbol in every deployed Mach-O must resolve on this 10.9 host, asked of the library
 # its own two-level import record names (dlsym follows umbrella reexports). A weak import nothing
@@ -2476,7 +2514,7 @@ int main(void) {
 EOF
 "$CC_VANILLA" -O2 -mmacosx-version-min=10.9 -o "$UND/dlsym_probe" "$UND/dlsym_probe.c" || exit 1
 : > "$UND/strong"; : > "$UND/weak"; : > "$UND/unattributed"
-for f in "$DEST"/lib/*.dylib "$DEST"/lib/gstreamer-1.0/*.dylib "$DEST"/bin/*; do
+for f in "$DEST"/lib/*.dylib "$DEST"/lib/gstreamer-1.0/*.dylib "$DEST"/bin/* "$DEST"/libexec/gstreamer-1.0/*; do
   [ -L "$f" ] || [ ! -f "$f" ] && continue
   # "(from X)" names the library the symbol binds against; X is its install-name leaf minus the
   # version tail. dyld_stub_binder is libdyld's lazy-binding glue and has no C name to dlsym.
@@ -2522,7 +2560,7 @@ echo "  ok: every undefined reference in the deployed runtime resolves on 10.9"
 echo "==== system zlib and bzip2 ===="
 # Every library and tool deps/build deploys takes zlib and bzip2 from the copies built above.
 SYSTEM_COMPRESSION="$RUN/system-compression"; : > "$SYSTEM_COMPRESSION"
-for f in "$DEST"/lib/*.dylib "$DEST"/lib/gstreamer-1.0/*.dylib "$DEST"/bin/*; do
+for f in "$DEST"/lib/*.dylib "$DEST"/lib/gstreamer-1.0/*.dylib "$DEST"/bin/* "$DEST"/libexec/gstreamer-1.0/*; do
   [ -L "$f" ] || [ ! -f "$f" ] && continue
   "$CCTOOLS/otool" -L "$f" | awk -v f="${f#$DEST/}" \
     'NR > 1 && $1 ~ /^\/usr\/lib\/lib(z|bz2)\./ { print "    " f ": " $1 }' >> "$SYSTEM_COMPRESSION"

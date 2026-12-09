@@ -34,7 +34,7 @@ WK_BUILD_STAMP="$BUILD/staged/.build-complete"
 rm -f "$WK_BUILD_STAMP"
 
 # --- What this build links against ------------------------------------------------------------
-# deps/build_deps.sh replaces deps/build/{include,lib,bin} wholesale when it finishes, and every
+# deps/build_deps.sh replaces deps/build/{include,lib,bin,libexec,share} wholesale when it finishes, and every
 # link below reads from there. It force-loads the polyfill's shared/ sources into the whole media
 # runtime as well, so an edit to one of them parts those dylibs from the copy libpolyfill.a gives
 # the frameworks; the currency check below the takeover reads only the sources and the deps build's
@@ -155,7 +155,7 @@ BUILD_STARTED="$(date '+%F %T')"
 echo "### BUILD RUN $(date -u +%Y-%m-%dT%H:%M:%SZ) pid=$$"
 [ -n "$TAKEOVER" ] && echo "$TAKEOVER"
 
-# The relink runs here, after the takeover: it replaces deps/build/{include,lib,bin} wholesale, so
+# The relink runs here, after the takeover: it replaces deps/build/{include,lib,bin,libexec,share} wholesale, so
 # no other WebKit build may be linking from it. This one has not compiled anything yet, and names
 # itself so the deps build does not count it as a link in flight. A deps build no build.sh owns is
 # someone running build_deps.sh directly, and this build cannot proceed under it.

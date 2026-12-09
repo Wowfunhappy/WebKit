@@ -108,11 +108,11 @@ if [ -n "$SOURCES_ONLY" ]; then
 fi
 
 # --- the deployed artifacts -------------------------------------------------------------------------
-for d in "$DEPS/lib" "$DEPS/bin"; do
+for d in "$DEPS/lib" "$DEPS/bin" "$DEPS/libexec"; do
     [ -d "$d" ] || fail "no $d to check" "$REBUILD"
 done
 find "$DEPS/lib" -type f -name '*.dylib' > "$scratch/artifacts"
-find "$DEPS/bin" -type f -perm +111 >> "$scratch/artifacts"
+find "$DEPS/bin" "$DEPS/libexec" -type f -perm +111 >> "$scratch/artifacts"
 sort -o "$scratch/artifacts" "$scratch/artifacts"
 artifacts=$(wc -l < "$scratch/artifacts" | tr -d ' ')
 [ "$artifacts" -gt 0 ] || fail "no dylibs or executables under $DEPS" "$REBUILD"

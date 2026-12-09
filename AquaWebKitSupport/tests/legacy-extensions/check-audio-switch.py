@@ -113,7 +113,7 @@ try:
         assert channel_configurations == {expected_channels}, (language, channel_configurations, expected_channels)
         transport.write_bytes(data)
         gst = rig.parents[1] / 'deps/build/bin/gst-launch-1.0'
-        subprocess.run([str(gst), '-q', 'filesrc', 'location=' + str(transport), '!', 'tsdemux', '!', 'aacparse', '!', 'avdec_aac', '!', 'audioconvert', '!', 'audio/x-raw,format=F32LE,rate=48000,channels=1', '!', 'filesink', 'location=' + str(pcm)], env=dict(os.environ, GST_REGISTRY_FORK='no'), timeout=30, check=True)
+        subprocess.run([str(gst), '-q', 'filesrc', 'location=' + str(transport), '!', 'tsdemux', '!', 'aacparse', '!', 'avdec_aac', '!', 'audioconvert', '!', 'audio/x-raw,format=F32LE,rate=48000,channels=1', '!', 'filesink', 'location=' + str(pcm)], env=dict(os.environ, AQUAWEBKIT_GST_REGISTRY_FORK='no'), timeout=30, check=True)
         samples = array.array('f', pcm.read_bytes())[2048:]
         assert len(samples) > 12000, len(samples)
         frequency = sum(a <= 0 < b for a, b in zip(samples, samples[1:])) * 48000 / len(samples)

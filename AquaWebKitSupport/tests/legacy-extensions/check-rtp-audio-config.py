@@ -18,7 +18,7 @@ for configuration, channels, explicit_rate in [(2, 2, False), (7, 8, False), (12
     result = subprocess.run([
         str(gst), '-v', 'fakesrc', 'num-buffers=2', 'sizetype=fixed', 'sizemax=4',
         '!', caps, '!', 'rtpmp4gpay', '!', 'fakesink',
-    ], env=dict(os.environ, GST_REGISTRY_FORK='no'), stdout=subprocess.PIPE,
+    ], env=dict(os.environ, AQUAWEBKIT_GST_REGISTRY_FORK='no'), stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, text=True, timeout=15, check=True)
     assert f'encoding-params=(string){channels}' in result.stdout, result.stdout
     assert 'clock-rate=(int)48000' in result.stdout, result.stdout

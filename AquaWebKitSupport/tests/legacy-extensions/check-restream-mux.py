@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parents[3]
 gst = root / 'AquaWebKitSupport/deps/build/bin/gst-launch-1.0'
 out = Path(__file__).resolve().parent / 'build/restream-mux'
 out.mkdir(parents=True, exist_ok=True)
-env = dict(os.environ, GST_REGISTRY_FORK='no')
+env = dict(os.environ, AQUAWEBKIT_GST_REGISTRY_FORK='no')
 previous_tables = None
 for video_first in (True, False):
     name = 'video-first' if video_first else 'audio-first'

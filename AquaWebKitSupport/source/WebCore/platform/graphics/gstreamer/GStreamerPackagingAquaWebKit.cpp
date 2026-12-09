@@ -5,57 +5,25 @@
 
 #include "GRefPtrGStreamer.h"
 #include <gst/gst.h>
-#include <wtf/FileSystem.h>
-#include <wtf/text/WTFString.h>
+#include <wtf/RuntimeApplicationChecks.h>
 
 namespace WebCore {
 
-// GStreamer caches its plugin scan in $XDG_CACHE_HOME/gstreamer-1.0, which on this platform is
-// ~/.cache/gstreamer-1.0 -- inside the home directory, which a sandboxed WebContent process cannot
-// write and should not be able to. Left alone, every launch is denied both the read and the write,
-// so the plugin registry is rescanned from scratch on each one.
-//
-// The registry is a cache, and a sandboxed Cocoa process already has a per-user cache directory it
-// owns: _CS_DARWIN_USER_CACHE_DIR, which the profiles grant in full and which survives across
-// launches. Point GStreamer at it. This runs before gst_init(), which is when GST_REGISTRY is read.
-//
-// Registry scanning also forks a helper by default; the sandbox denies process-fork (correctly --
-// nothing here needs to spawn), so ask GStreamer to scan in-process rather than have it attempt a
-// fork that cannot succeed.
-void configureGStreamerCacheLocation()
+// A sandboxed WebKit process can neither fork nor write its home directory. Registry scanning forks a
+// helper by default, so GStreamer scans in-process. ORC, GStreamer's code generator, maps the code it
+// generates from a file in $XDG_RUNTIME_DIR and tries $HOME when it is unset; the GLib ports' sandbox
+// launcher sets it for each child, and this process's private temporary directory is the counterpart its
+// sandbox grants. An application hosting WebKit keeps its own environment, and ORC there uses its $HOME.
+// The registry cache is in _CS_DARWIN_USER_CACHE_DIR, this runtime's libgstreamer's own default
+// (deps/patches/README.md).
+void configureGStreamerForSandbox()
 {
 #if PLATFORM(COCOA)
     gst_registry_fork_set_enabled(FALSE);
 
-    // ORC, GStreamer's code generator, maps the code it generates from a file in $XDG_RUNTIME_DIR and
-    // tries $HOME when it is unset; the GLib ports' sandbox launcher sets it for each child. This
-    // process's private temporary directory is the counterpart its sandbox grants.
     std::array<char, PATH_MAX> temporaryDirectory;
-    if (confstr(_CS_DARWIN_USER_TEMP_DIR, temporaryDirectory.data(), temporaryDirectory.size()) > 0)
+    if (processType() && confstr(_CS_DARWIN_USER_TEMP_DIR, temporaryDirectory.data(), temporaryDirectory.size()) > 0)
         g_setenv("XDG_RUNTIME_DIR", temporaryDirectory.data(), FALSE);
-
-    if (g_getenv("GST_REGISTRY"))
-        return;
-
-    std::array<char, PATH_MAX> cacheDirectory;
-    if (confstr(_CS_DARWIN_USER_CACHE_DIR, cacheDirectory.data(), cacheDirectory.size()) <= 0)
-        return;
-
-    auto registryDirectory = FileSystem::pathByAppendingComponent(String::fromUTF8(cacheDirectory.data()), "gstreamer-1.0"_s);
-    if (!FileSystem::makeAllDirectories(registryDirectory))
-        return;
-
-    // Architecture-tagged, the way GStreamer names it itself, so a registry written by one process
-    // is only ever reused by another of the same architecture.
-#if CPU(X86_64)
-    static constexpr auto registryFileName = "registry.x86_64.bin"_s;
-#elif CPU(ARM64)
-    static constexpr auto registryFileName = "registry.arm64.bin"_s;
-#else
-    static constexpr auto registryFileName = "registry.bin"_s;
-#endif
-    auto registryPath = FileSystem::pathByAppendingComponent(registryDirectory, registryFileName);
-    g_setenv("GST_REGISTRY", registryPath.utf8().data(), FALSE);
 #endif
 }
 

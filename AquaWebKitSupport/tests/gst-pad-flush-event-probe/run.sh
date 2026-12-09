@@ -9,5 +9,5 @@ mkdir -p "$OUT"
     -I"$DEPS/include/gstreamer-1.0" -I"$DEPS/include/glib-2.0" -I"$DEPS/lib/glib-2.0/include" \
     -L"$DEPS/lib" -Wl,-rpath,"$DEPS/lib" -lgstreamer-1.0 -lgobject-2.0 -lglib-2.0 \
     -o "$OUT/gst-pad-flush-event-probe" >> /tmp/wk_build.log 2>&1
-export GST_REGISTRY_FORK=no GST_PLUGIN_SYSTEM_PATH_1_0=
+export AQUAWEBKIT_GST_REGISTRY_FORK=no AQUAWEBKIT_GST_PLUGIN_SYSTEM_PATH=
 exec perl -e 'alarm 60; exec @ARGV' "$OUT/gst-pad-flush-event-probe"

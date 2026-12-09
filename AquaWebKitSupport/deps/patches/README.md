@@ -397,6 +397,29 @@ A relocated libgstreamer finds its plugins and its plugin scanner from its own l
 
 The patch adds `GST_DATA_SUBDIR` (the `datadir` option) beside `GST_PLUGIN_SUBDIR` and builds the system preset directory the way `gstpluginloader.c` builds the plugin scanner's path: the relocated library directory, one `..` per component of `GST_PLUGIN_SUBDIR`, then `GST_DATA_SUBDIR`, `gstreamer-1.0/presets`. It reads `GST_DATADIR` when the library location is unknown or the datadir is absolute. `build_deps.sh` collects the presets into `deps/build/share`, and staging deploys them to `gstreamer/share` beside `gstreamer/lib`.
 
+## gstreamer-private-installation-environment.patch
+
+**Target:** `gstreamer-1.28.7`, `gst/gst.c`, `gst/gstplugin.c`, `gst/gstpluginfeature.c`, `gst/gstpluginloader.c`, `gst/gstpreset.c`, `gst/gstregistry.c`, `gst/gstregistrybinary.c`, `libs/gst/net/gstptpclock.c`
+**Applied to:** libgstreamer (plugin registry, plugin scanner, feature ranks, presets), libgstnet (PTP helper)
+
+GStreamer takes its plugin set and registry from the process environment: where plugins, the registry cache, presets and helper executables are (`GST_PLUGIN_PATH`, `GST_PLUGIN_SYSTEM_PATH`, `GST_REGISTRY`, `GST_PRESET_PATH`, `GST_PLUGIN_SCANNER`, `GST_PTP_HELPER`, the first four also as a `_1_0` form that wins), and how the registry is kept and ranked (`GST_REGISTRY_DISABLE`, `GST_REGISTRY_UPDATE`, `GST_REGISTRY_FORK`, `GST_REGISTRY_REUSE_PLUGIN_SCANNER`, `GST_REGISTRY_MODE`, `GST_PLUGIN_LOADING_WHITELIST`, `GST_PLUGIN_FEATURE_RANK`). Those names describe one GStreamer installation per process. This runtime is a private copy inside `WebCore.framework`, and in an application that hosts a WebKit 1 `WebView` it initializes in the application's own process, beside any GStreamer the application carries. Wine is one: its launcher exports `GST_PLUGIN_SYSTEM_PATH_1_0` naming its own plugins, so `gst_init()` here scanned them; each binds to Wine's libgstreamer and GLib, and registering one against this copy's type system fails (`G_TYPE_IS_BOXED (boxed_type)` criticals, then a segmentation fault during plugin init that GStreamer's segtrap turns into an exit of the host). Upstream's own bundle (`Tools/Scripts/generate-bundle`) pins `GST_PLUGIN_SYSTEM_PATH_1_0` and `GST_REGISTRY_1_0` to the bundle for the same reason, which a library sharing its host's environment cannot do.
+
+The patch reads each of those settings under one name with an `AQUAWEBKIT_` prefix (`AQUAWEBKIT_GST_PLUGIN_SYSTEM_PATH`, `AQUAWEBKIT_GST_REGISTRY`, `AQUAWEBKIT_GST_REGISTRY_FORK`, ...), and drops `$XDG_DATA_HOME/gstreamer-1.0/plugins` from the default system path, which holds plugins built against whichever GStreamer the user installed them for. With no variable set the plugins are the relocated library's own `gstreamer-1.0` directory, and the registry is `gstreamer-1.0/registry.<cpu>.bin` in `confstr(_CS_DARWIN_USER_CACHE_DIR)`: a per-user cache directory a sandboxed WebContent may write, where no other installation's default (`$XDG_CACHE_HOME`, `~/.cache`) puts its registry. The binary registry format is shared across 1.x releases, so a shared file would hand one copy's plugin list to the other. The debug-output variables (`GST_DEBUG`, `GST_DEBUG_FILE`, `GST_DEBUG_DUMP_DOT_DIR`, `GST_TRACERS`, ...) keep their names: they change what is logged, not what loads, and WebKit forwards them to its child processes.
+
+## glib-private-gio-module-environment.patch
+
+**Target:** `glib-2.90.1`, `gio/giomodule.c`
+**Applied to:** libgio (extension-point modules)
+
+GIO loads its modules from `GIO_MODULE_DIR` and adds every module under `GIO_EXTRA_MODULES` the first time an extension point is used, which `gio` plugin registration (`g_vfs_get_default`) and `adaptivedemux2` (`g_file_new_for_uri`) both reach. A host application's variables name modules linked against its own GLib. The patch reads them as `AQUAWEBKIT_GIO_MODULE_DIR` and `AQUAWEBKIT_GIO_EXTRA_MODULES`; with neither set, modules come from `gio/modules` beside the relocated libgio.
+
+## gst-plugins-base-caopengllayersink-private-class-name.patch
+
+**Target:** `gst-plugins-base-1.28.7`, `ext/gl/caopengllayersink.m`
+**Applied to:** libgstopengl (`caopengllayersink`)
+
+The Objective-C runtime has one class namespace per process, so a host application carrying its own GLib or GStreamer defines the same classes this runtime does: the runtime logs `Class GstCocoaApplicationDelegate is implemented in both ...`, and a lookup by name returns either copy. `build_deps.sh` compiles GLib's and GStreamer's Objective-C under `-D` macros that give each class an `AquaWebKit_` prefix (`OBJC_PRIVATE_CLASSES`), and its Objective-C class names step fails on any deployed class without one. `caopengllayersink` is the one place that finds a class by a string, `NSClassFromString(@"GstGLCAOpenGLLayer")`; the patch spells that string from the macro-expanded class name, so the lookup names this copy's class.
+
 ## curl-reusable-preconnect.patch
 
 **Target:** `curl-8.22.0`, `include/curl/curl.h`, `lib/urldata.h`, `lib/setopt.c`, `lib/url.c`, `lib/multi.c`, `lib/easy.c`

@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[3]
 gst = root / 'AquaWebKitSupport/deps/build/bin/gst-launch-1.0'
 out = Path(__file__).resolve().parent / 'build/quicktime-media'
 out.mkdir(parents=True, exist_ok=True)
-env = dict(os.environ, GST_REGISTRY_FORK='no')
+env = dict(os.environ, AQUAWEBKIT_GST_REGISTRY_FORK='no')
 
 def run(pipeline, output=None):
     if output is None:

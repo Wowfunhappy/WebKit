@@ -23,5 +23,5 @@ for name in ('gstapp-1.0.0','gstaudio-1.0.0','gstreamer-1.0.0','gobject-2.0.0','
 subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,check=True)
 
 log.close()
-env=dict(os.environ,GST_REGISTRY_FORK="no",GST_PLUGIN_SYSTEM_PATH=gst+"gstreamer-1.0")
+env=dict(os.environ,AQUAWEBKIT_GST_REGISTRY_FORK="no",AQUAWEBKIT_GST_PLUGIN_SYSTEM_PATH=gst+"gstreamer-1.0")
 subprocess.run([str(out/"AudioOutputTest")],env=env,check=True)

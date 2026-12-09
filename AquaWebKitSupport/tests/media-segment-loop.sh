@@ -6,10 +6,10 @@ DEPS="$ROOT/AquaWebKitSupport/deps/build"
 WORK=$(mktemp -d /tmp/webkit-media-segment.XXXXXX)
 trap 'rm -rf "$WORK"' EXIT
 export LC_ALL=C
-export GST_PLUGIN_SYSTEM_PATH="${WK_SEGMENT_PLUGIN_PATH:-$DEPS/lib/gstreamer-1.0}"
-export GST_PLUGIN_PATH=""
-export GST_REGISTRY="$WORK/registry.bin"
-export GST_REGISTRY_FORK=no
+export AQUAWEBKIT_GST_PLUGIN_SYSTEM_PATH="${WK_SEGMENT_PLUGIN_PATH:-$DEPS/lib/gstreamer-1.0}"
+export AQUAWEBKIT_GST_PLUGIN_PATH=""
+export AQUAWEBKIT_GST_REGISTRY="$WORK/registry.bin"
+export AQUAWEBKIT_GST_REGISTRY_FORK=no
 export DYLD_FALLBACK_LIBRARY_PATH="$DEPS/lib"
 "$ROOT/AquaWebKitSupport/toolchain/build/clang/bin/clang" -mmacosx-version-min=10.9 -Wall \
     "$ROOT/AquaWebKitSupport/tests/media-segment-loop.c" -o "$WORK/check" \

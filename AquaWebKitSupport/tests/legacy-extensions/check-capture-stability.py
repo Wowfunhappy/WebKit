@@ -80,7 +80,7 @@ for directory in (gst, jsc):
         link = libs / library.name
         if not link.exists():
             link.symlink_to(library)
-env = dict(os.environ, CAPTURE_MAIN_STALL=str(args.main_stall), CAPTURE_CONSUMER_DELAY=str(args.consumer_delay), DYLD_LIBRARY_PATH=str(libs), GST_REGISTRY_FORK='no', GST_PLUGIN_SYSTEM_PATH_1_0=str(root / 'AquaWebKitSupport/deps/build/lib/gstreamer-1.0'))
+env = dict(os.environ, CAPTURE_MAIN_STALL=str(args.main_stall), CAPTURE_CONSUMER_DELAY=str(args.consumer_delay), DYLD_LIBRARY_PATH=str(libs), AQUAWEBKIT_GST_REGISTRY_FORK='no', AQUAWEBKIT_GST_PLUGIN_SYSTEM_PATH=str(root / 'AquaWebKitSupport/deps/build/lib/gstreamer-1.0'))
 if args.cancel_after_stall:
     env['CAPTURE_CANCEL_AFTER_STALL'] = '1'
 cases = ['video', 'sparse', 'low-rate', 'video-tail', 'audio-tail', 'surround', 'fractional', 'hd', '4k', 'initial-gaps', 'post-eos', 'no-audio', 'no-audio-finish', 'rgb', 'srgb'] if args.case == 'all' else [args.case]
@@ -128,6 +128,6 @@ for case in cases:
         assert last[0x42] - first[0x42] < 3, ('Silent audio burst', first, last)
     if case in ('rgb', 'srgb'):
         caps = subprocess.run([str(root / 'AquaWebKitSupport/deps/build/bin/gst-launch-1.0'), '-v', 'filesrc', f'location={fragment}', '!', 'tsdemux', '!', 'h264parse', '!', 'fakesink'],
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ, GST_PLUGIN_SYSTEM_PATH=str(root / 'AquaWebKitSupport/deps/build/lib/gstreamer-1.0')), timeout=60).stdout.decode()
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ, AQUAWEBKIT_GST_PLUGIN_SYSTEM_PATH=str(root / 'AquaWebKitSupport/deps/build/lib/gstreamer-1.0')), timeout=60).stdout.decode()
         colorimetry = re.findall(r'video/x-h264.*?colorimetry=\(string\)([^,]+)', caps)
         assert colorimetry and colorimetry[-1] in ('bt709', 'bt601'), ('Output colorimetry QuickTime Player cannot show', colorimetry)

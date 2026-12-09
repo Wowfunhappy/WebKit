@@ -505,9 +505,9 @@ bool ensureGStreamerInitializedNonWebProcess()
 #if OS(ANDROID)
         gst_registry_fork_set_enabled(FALSE);
 #endif
-        // AQUAWEBKIT: site the plugin registry where a sandboxed process can write it and scan
-        // in-process; both must be set before gst_init() reads them.
-        configureGStreamerCacheLocation();
+        // AQUAWEBKIT: in-process registry scanning, and ORC's code directory in a sandboxed process;
+        // set before gst_init() scans plugins.
+        configureGStreamerForSandbox();
         attachGLibMainContextToMainRunLoop(); // AQUAWEBKIT: serves the default GMainContext's sources, such as bus watches.
 
         GUniqueOutPtr<GError> error;
@@ -541,9 +541,9 @@ bool ensureGStreamerInitialized()
 #if OS(ANDROID)
         gst_registry_fork_set_enabled(FALSE);
 #endif
-        // AQUAWEBKIT: site the plugin registry where a sandboxed process can write it and scan
-        // in-process; both must be set before gst_init() reads them.
-        configureGStreamerCacheLocation();
+        // AQUAWEBKIT: in-process registry scanning, and ORC's code directory in a sandboxed process;
+        // set before gst_init() scans plugins.
+        configureGStreamerForSandbox();
         attachGLibMainContextToMainRunLoop(); // AQUAWEBKIT: serves the default GMainContext's sources, such as bus watches.
 
         // USE_PLAYBIN3 is dangerous for us because its potential sneaky effect

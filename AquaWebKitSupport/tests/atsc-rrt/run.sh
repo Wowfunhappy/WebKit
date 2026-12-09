@@ -9,5 +9,5 @@ mkdir -p "$OUT"
     -I"$RRT_DEPS/include/gstreamer-1.0" -I"$RRT_DEPS/include/glib-2.0" -I"$RRT_DEPS/lib/glib-2.0/include" \
     -L"$RRT_DEPS/lib" -Wl,-rpath,"$RRT_DEPS/lib" -lgstmpegts-1.0 -lgstreamer-1.0 \
     -lgobject-2.0 -lglib-2.0 -o "$OUT/atsc-rrt" >> /tmp/wk_build.log 2>&1
-export GST_REGISTRY_FORK=no
+export AQUAWEBKIT_GST_REGISTRY_FORK=no
 "$OUT/atsc-rrt"

@@ -1,0 +1,25 @@
+# caopengllayersink looks its layer class up by the class's runtime name, which the build prefixes.
+# See patches/README.md.
+
+--- a/ext/gl/caopengllayersink.m
++++ b/ext/gl/caopengllayersink.m
+@@ -35,6 +35,10 @@
+ #include "gstglsinkbin.h"
+ #include <QuartzCore/QuartzCore.h>
+ 
++/* The layer class's runtime name, which the build may give a private prefix. */
++#define GST_CA_SINK_CLASS_NAME_STRING(name) #name
++#define GST_CA_SINK_CLASS_NAME(name) GST_CA_SINK_CLASS_NAME_STRING(name)
++
+ GST_DEBUG_CATEGORY (gst_debug_ca_sink);
+ #define GST_CAT_DEFAULT gst_debug_ca_sink
+ 
+@@ -336,7 +340,7 @@
+   id layer;
+ 
+   if (!ca_sink->layer) {
+-    layer = [[NSClassFromString(@"GstGLCAOpenGLLayer") alloc]
++    layer = [[NSClassFromString(@GST_CA_SINK_CLASS_NAME(GstGLCAOpenGLLayer)) alloc]
+         initWithGstGLContext:ca_sink->context];
+ 
+     ca_sink->layer = (__bridge_retained gpointer)layer;

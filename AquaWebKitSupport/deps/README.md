@@ -57,7 +57,7 @@ The script keeps output and workspace in two gitignored directories:
 configuring WebKit. `Source/cmake/OptionsMac.cmake` points `AQUAWEBKIT_DEPS` at it and fails
 configuration with a pointer to bootstrap if it is empty; `WebKitFindPackage.cmake` finds ICU
 there and `OptionsMacGStreamer.cmake` points `GST_ROOT` there. Nothing outside `build_deps.sh`
-reads `work/`, and the collect step at the end of a run replaces `build/{include,lib,bin}`
+reads `work/`, and the collect step at the end of a run replaces `build/{include,lib,bin,libexec,share}`
 wholesale from what `work/` staged.
 
 Sources, build trees, build tools and the install prefix live in `work/trees/`,
