@@ -401,7 +401,10 @@ static const void *wk_paletteColorsKey(void)
 
 static const void *wk_fallbackOptionKey(void)
 {
-    return sel_registerName("wk_fontFallbackOption");
+    static const void *key;
+    if (!key)
+        key = (const void *)sel_registerName("wk_fontFallbackOption");
+    return key;
 }
 
 static long wk_fontFallbackOption(CTFontRef font)
@@ -6231,7 +6234,13 @@ static bool wk_settingsRequestPositioningFeature(CTFontRef font)
     return requested;
 }
 
-static const void *wk_shapingContextKey(void) { return sel_registerName("wk_shapingContext"); }
+static const void *wk_shapingContextKey(void)
+{
+    static const void *key;
+    if (!key)
+        key = (const void *)sel_registerName("wk_shapingContext");
+    return key;
+}
 
 // The association is set once and never replaced, so a present value is read without a lock.
 static const wk_shaping_context *wk_shapingContext(CTFontRef font)
@@ -6623,9 +6632,101 @@ static bool wk_runGlyphIsMark(CFDataRef gdef, CGGlyph glyph, CGFloat nominalAdva
     return false;
 }
 
+enum { WKRunGeometryInlineGlyphs = 96 };
+
+// Each glyph's origin against its base's pen position, and the pen's advance from base to base. Answers
+// whether any origin is off zero; with no advances and origins to fill, it stops at the first that is.
+static bool wk_runBaseGeometry(CTRunRef run, CFIndex count, CGSize *advances, CGPoint *origins)
+{
+    if (advances)
+        CTRunGetAdvances(run, CFRangeMake(0, 0), advances);
+    CFDictionaryRef attributes = CTRunGetAttributes(run);
+    CTFontRef font = attributes ? (CTFontRef)CFDictionaryGetValue(attributes, kCTFontAttributeName) : NULL;
+    bool horizontal = !attributes || CFDictionaryGetValue(attributes, kCTVerticalFormsAttributeName) != kCFBooleanTrue;
+    if (!font || !horizontal)
+        return false;
+
+    static const void *gdefKey;
+    if (!gdefKey)
+        gdefKey = (const void *)sel_registerName("wk_runGDEF");
+    CFDataRef gdef = wk_fontTable(font, gdefKey, kCTFontTableGDEF);
+
+    CGGlyph inlineGlyphs[WKRunGeometryInlineGlyphs];
+    CGPoint inlinePositions[WKRunGeometryInlineGlyphs];
+    CGSize inlineNominal[WKRunGeometryInlineGlyphs];
+    bool fitsInline = count <= WKRunGeometryInlineGlyphs;
+    CGGlyph *glyphStorage = NULL;
+    CGPoint *positionStorage = NULL;
+    CGSize *nominalStorage = NULL;
+
+    const CGGlyph *glyphs = CTRunGetGlyphsPtr(run);
+    if (!glyphs) {
+        CGGlyph *copy = fitsInline ? inlineGlyphs : (glyphStorage = malloc(count * sizeof(CGGlyph)));
+        if (!copy)
+            abort();
+        CTRunGetGlyphs(run, CFRangeMake(0, 0), copy);
+        glyphs = copy;
+    }
+    const CGPoint *positions = CTRunGetPositionsPtr(run);
+    if (!positions) {
+        CGPoint *copy = fitsInline ? inlinePositions : (positionStorage = malloc(count * sizeof(CGPoint)));
+        if (!copy)
+            abort();
+        CTRunGetPositions(run, CFRangeMake(0, 0), copy);
+        positions = copy;
+    }
+    // A font without GDEF tells its marks by their nominal advance.
+    const CGSize *nominal = NULL;
+    if (!gdef) {
+        CGSize *copy = fitsInline ? inlineNominal : (nominalStorage = malloc(count * sizeof(CGSize)));
+        if (!copy)
+            abort();
+        CTFontGetAdvancesForGlyphs(font, kCTFontOrientationHorizontal, glyphs, copy, count);
+        nominal = copy;
+    }
+    CGSize lastAdvance;
+    if (advances)
+        lastAdvance = advances[count - 1];
+    else
+        CTRunGetAdvances(run, CFRangeMake(count - 1, 1), &lastAdvance);
+
+#define WK_RUN_GLYPH_IS_MARK(i) wk_runGlyphIsMark(gdef, glyphs[i], nominal ? nominal[i].width : 0)
+    CGPoint end = CGPointMake(positions[count - 1].x + lastAdvance.width, positions[count - 1].y + lastAdvance.height);
+    CFIndex firstBase = 0;
+    while (firstBase < count && WK_RUN_GLYPH_IS_MARK(firstBase))
+        ++firstBase;
+    CGFloat pen = firstBase < count ? positions[firstBase].x : end.x;
+    bool hasOrigins = false;
+    for (CFIndex i = 0; i < count; ++i) {
+        CGPoint origin = CGPointMake(positions[i].x - pen, positions[i].y - end.y);
+        hasOrigins |= origin.x != 0 || origin.y != 0;
+        if (origins)
+            origins[i] = origin;
+        else if (hasOrigins)
+            break;
+        CGFloat nextPen = pen;
+        if (!WK_RUN_GLYPH_IS_MARK(i)) {
+            CFIndex nextBase = i + 1;
+            while (nextBase < count && WK_RUN_GLYPH_IS_MARK(nextBase))
+                ++nextBase;
+            nextPen = nextBase < count ? positions[nextBase].x : end.x;
+        }
+        if (advances)
+            advances[i] = CGSizeMake(nextPen - pen, 0);
+        pen = nextPen;
+    }
+#undef WK_RUN_GLYPH_IS_MARK
+    free(nominalStorage);
+    free(positionStorage);
+    free(glyphStorage);
+    return hasOrigins;
+}
+
 static const wk_run_geometry *wk_runGeometry(CTRunRef run)
 {
-    const void *key = sel_registerName("wk_runGeometry");
+    static const void *key;
+    if (!key)
+        key = (const void *)sel_registerName("wk_runGeometry");
     CFDataRef cached = (CFDataRef)objc_getAssociatedObject((id)(void *)run, key);
     if (!cached) {
         objc_sync_enter((id)(void *)run);
@@ -6638,47 +6739,7 @@ static const wk_run_geometry *wk_runGeometry(CTRunRef run)
             CFDataSetLength(data, sizeof(wk_run_geometry) + count * (sizeof(CGSize) + sizeof(CGPoint)));
             wk_run_geometry *geometry = (wk_run_geometry *)(void *)CFDataGetMutableBytePtr(data);
             geometry->count = count;
-            geometry->hasOrigins = false;
-            CGPoint *origins = (CGPoint *)(geometry->advances + count);
-            if (count) {
-                CTRunGetAdvances(run, CFRangeMake(0, 0), geometry->advances);
-                CFDictionaryRef attributes = CTRunGetAttributes(run);
-                CTFontRef font = attributes ? (CTFontRef)CFDictionaryGetValue(attributes, kCTFontAttributeName) : NULL;
-                bool horizontal = !attributes || CFDictionaryGetValue(attributes, kCTVerticalFormsAttributeName) != kCFBooleanTrue;
-                if (font && horizontal) {
-                    CGGlyph *glyphs = malloc(count * sizeof(CGGlyph));
-                    CGSize *nominal = malloc(count * sizeof(CGSize));
-                    CGPoint *positions = malloc(count * sizeof(CGPoint));
-                    if (!glyphs || !nominal || !positions)
-                        abort();
-                    CTRunGetGlyphs(run, CFRangeMake(0, 0), glyphs);
-                    CTRunGetPositions(run, CFRangeMake(0, 0), positions);
-                    CTFontGetAdvancesForGlyphs(font, kCTFontOrientationHorizontal, glyphs, nominal, count);
-                    CGPoint end = CGPointMake(positions[count - 1].x + geometry->advances[count - 1].width,
-                        positions[count - 1].y + geometry->advances[count - 1].height);
-                    CFDataRef gdef = wk_fontTable(font, sel_registerName("wk_runGDEF"), kCTFontTableGDEF);
-                    CFIndex firstBase = 0;
-                    while (firstBase < count && wk_runGlyphIsMark(gdef, glyphs[firstBase], nominal[firstBase].width))
-                        ++firstBase;
-                    CGFloat pen = firstBase < count ? positions[firstBase].x : end.x;
-                    for (CFIndex i = 0; i < count; ++i) {
-                        origins[i] = CGPointMake(positions[i].x - pen, positions[i].y - end.y);
-                        geometry->hasOrigins |= origins[i].x != 0 || origins[i].y != 0;
-                        CGFloat nextPen = pen;
-                        if (!wk_runGlyphIsMark(gdef, glyphs[i], nominal[i].width)) {
-                            CFIndex nextBase = i + 1;
-                            while (nextBase < count && wk_runGlyphIsMark(gdef, glyphs[nextBase], nominal[nextBase].width))
-                                ++nextBase;
-                            nextPen = nextBase < count ? positions[nextBase].x : end.x;
-                        }
-                        geometry->advances[i] = CGSizeMake(nextPen - pen, 0);
-                        pen = nextPen;
-                    }
-                    free(positions);
-                    free(nominal);
-                    free(glyphs);
-                }
-            }
+            geometry->hasOrigins = count && wk_runBaseGeometry(run, count, geometry->advances, (CGPoint *)(geometry->advances + count));
             objc_setAssociatedObject((id)(void *)run, key, (id)(void *)data, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             CFRelease(data);
             cached = (CFDataRef)objc_getAssociatedObject((id)(void *)run, key);
@@ -6691,7 +6752,8 @@ static const wk_run_geometry *wk_runGeometry(CTRunRef run)
 WK_POLYFILL_REPLACES("CoreText", CTRunStatus, CTRunGetStatus, (CTRunRef run))
 {
     CTRunStatus status = WK_ORIGINAL(CTRunGetStatus)(run);
-    if (run && wk_runGeometry(run)->hasOrigins)
+    CFIndex count = run ? CTRunGetGlyphCount(run) : 0;
+    if (count && wk_runBaseGeometry(run, count, NULL, NULL))
         status |= 1u << 4; // kCTRunStatusHasOrigins, from CoreTextSPI.h.
     return status;
 }
@@ -8453,7 +8515,13 @@ static CGFontRef wk_createShapingInstance(CTFontRef font, bool logicalOrder, con
     return instance;
 }
 
-static const void *wk_isShapingInstanceKey(void) { return sel_registerName("wk_isShapingInstance"); }
+static const void *wk_isShapingInstanceKey(void)
+{
+    static const void *key;
+    if (!key)
+        key = (const void *)sel_registerName("wk_isShapingInstance");
+    return key;
+}
 
 // The shaping instance a font's run takes, or NULL when it needs none: one with the logical-order subtables
 // flagged for a right-to-left run, and with the font's carried features retagged (`carriers` receives them).
@@ -9941,12 +10009,22 @@ static wk_rightToLeftRange *wk_copyLogicalOrderRanges(wk_naturalKind kind, CFTyp
 static CFAttributedStringRef wk_createProvidedString(wk_clusterFontProvider *reader, const wk_providedText *text)
 {
     CFStringRef plain = CFStringCreateWithCharacters(kCFAllocatorDefault, text->characters, text->length);
+    if (!plain)
+        abort();
+    wk_servedBlock *blocks = wk_servedBlocks(reader);
+    // One block that is the whole text makes an immutable string, which CoreText keeps without copying.
+    if (reader->servedCount == 1 && !blocks[0].start && blocks[0].count == text->length && blocks[0].attributes) {
+        CFAttributedStringRef whole = CFAttributedStringCreate(kCFAllocatorDefault, plain, blocks[0].attributes);
+        if (!whole)
+            abort();
+        CFRelease(plain);
+        return whole;
+    }
     CFMutableAttributedStringRef string = CFAttributedStringCreateMutable(kCFAllocatorDefault, 0);
-    if (!plain || !string)
+    if (!string)
         abort();
     CFAttributedStringReplaceString(string, CFRangeMake(0, 0), plain);
     CFRelease(plain);
-    wk_servedBlock *blocks = wk_servedBlocks(reader);
     CFAttributedStringBeginEditing(string);
     for (CFIndex i = 0; i < reader->servedCount; ++i) {
         if (blocks[i].attributes)

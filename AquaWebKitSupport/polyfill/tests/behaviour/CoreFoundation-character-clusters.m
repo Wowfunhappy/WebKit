@@ -171,6 +171,37 @@ int main(void)
         const Case stackedCase = { "100 stacked marks", stacked, Marks + 1, BOUNDS(0, Marks, Marks + 1), BOUNDS(0, Marks, Marks + 1) };
         run(&stackedCase);
 
+        // Every pair drawn from below U+0300 and from U+2010 through U+2027 breaks between its two characters,
+        // CR LF excepted. An ideograph on each side keeps both lookups on the break iterator; the bare pair is
+        // answered without it.
+        enum { Plain = 0x0300 + 0x2027 - 0x2010 + 1 };
+        long pairFailures = 0;
+        for (CFIndex a = 0; a < Plain; ++a) {
+            for (CFIndex b = 0; b < Plain; ++b) {
+                UniChar first = a < 0x0300 ? (UniChar)a : (UniChar)(0x2010 + a - 0x0300);
+                UniChar second = b < 0x0300 ? (UniChar)b : (UniChar)(0x2010 + b - 0x0300);
+                bool joined = first == '\r' && second == '\n';
+                const UniChar guarded[] = { 0x4E00, first, second, 0x4E00 };
+                CFStringRef string = CFStringCreateWithCharacters(NULL, guarded, 4);
+                CFRange left = CFStringGetRangeOfCharacterClusterAtIndex(string, 1, kCFStringComposedCharacterCluster);
+                CFRange right = CFStringGetRangeOfCharacterClusterAtIndex(string, 2, kCFStringComposedCharacterCluster);
+                CFRelease(string);
+                CFStringRef bare = CFStringCreateWithCharacters(NULL, guarded + 1, 2);
+                CFRange bareLeft = CFStringGetRangeOfCharacterClusterAtIndex(bare, 0, kCFStringComposedCharacterCluster);
+                CFRange bareRight = CFStringGetRangeOfCharacterClusterAtIndex(bare, 1, kCFStringComposedCharacterCluster);
+                CFRelease(bare);
+                bool matches = joined
+                    ? left.location == 1 && left.length == 2 && right.location == 1 && right.length == 2
+                        && bareLeft.location == 0 && bareLeft.length == 2 && bareRight.location == 0 && bareRight.length == 2
+                    : left.location == 1 && left.length == 1 && right.location == 2 && right.length == 1
+                        && bareLeft.location == 0 && bareLeft.length == 1 && bareRight.location == 1 && bareRight.length == 1;
+                if (!matches && ++pairFailures <= 10)
+                    fprintf(stderr, "FAIL pair U+%04X U+%04X\n", first, second);
+            }
+        }
+        if (pairFailures)
+            ++failures;
+
         // Cursor-movement clusters are 10.9's: the ZWJ sequence stays in pieces.
         CFStringRef cursor = CFStringCreateWithCharacters(NULL, heartBandage, 5);
         CFRange movement = CFStringGetRangeOfCharacterClusterAtIndex(cursor, 2, kCFStringCursorMovementCluster);

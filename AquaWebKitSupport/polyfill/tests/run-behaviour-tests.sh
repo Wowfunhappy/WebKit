@@ -1167,6 +1167,12 @@ probe_cluster_fallback() {
         "$T/cluster_fallback"
 }
 
+probe_run_origins() {
+    "$CLANG" $MODERN $INC -o "$T/run_origins" "$TBEHAV/CoreText-run-origins.c" $PROBE_LIBS \
+        -framework CoreText -framework CoreGraphics &&
+        "$T/run_origins"
+}
+
 probe_logical_order() {
     "$CLANG" $MODERN $INC -I"$REPO/AquaWebKitSupport/deps/build/include" -o "$T/logical_order" "$TBEHAV/CoreText-logical-order.c" $PROBE_LIBS \
         -framework CoreText -framework CoreGraphics &&
@@ -1432,6 +1438,7 @@ run_probe audiounit_max_frames "$@"
 run_probe character_clusters "$@"
 run_probe cluster_fallback "$@"
 run_probe logical_order "$@"
+run_probe run_origins "$@"
 run_probe backdrop_layer "$@"
 run_probe calayer_hierarchy "$@"
 run_probe singular_transform "$@"

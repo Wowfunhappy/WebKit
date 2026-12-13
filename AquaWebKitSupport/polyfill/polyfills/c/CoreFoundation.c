@@ -186,6 +186,11 @@ static bool wk_startsBackwardDeletionCluster(UChar32 character)
     return character >= 0x0530 && character < 0x1950 && (character < 0x1100 || character > 0x11FF);
 }
 
+static bool wk_neverJoinsACluster(UniChar character)
+{
+    return character < 0x0300 || (character >= 0x2010 && character <= 0x2027);
+}
+
 WK_POLYFILL_REPLACES("CoreFoundation", CFRange, CFStringGetRangeOfCharacterClusterAtIndex,
     (CFStringRef string, CFIndex charIndex, CFStringCharacterClusterType type))
 {
@@ -203,11 +208,12 @@ WK_POLYFILL_REPLACES("CoreFoundation", CFRange, CFStringGetRangeOfCharacterClust
     if (U16_IS_TRAIL(character) && index && U16_IS_LEAD(CFStringGetCharacterFromInlineBuffer(&buffer, index - 1)))
         character = CFStringGetCharacterFromInlineBuffer(&buffer, --index);
 
-    // No character below U+0300 extends, prepends or joins, so one whose neighbours are also below U+0300
-    // is a cluster by itself unless it is half of CR LF.
-    if (character < 0x0300 && character != '\r' && character != '\n'
-        && (!index || CFStringGetCharacterFromInlineBuffer(&buffer, index - 1) < 0x0300)
-        && (index + 1 == length || CFStringGetCharacterFromInlineBuffer(&buffer, index + 1) < 0x0300))
+    // No character below U+0300, and none of the hyphens, dashes, quotation marks, daggers, bullets and leaders
+    // at U+2010 through U+2027, extends, prepends or joins, so one whose neighbours are also of those is a
+    // cluster by itself unless it is half of CR LF.
+    if (wk_neverJoinsACluster(character) && character != '\r' && character != '\n'
+        && (!index || wk_neverJoinsACluster(CFStringGetCharacterFromInlineBuffer(&buffer, index - 1)))
+        && (index + 1 == length || wk_neverJoinsACluster(CFStringGetCharacterFromInlineBuffer(&buffer, index + 1))))
         return CFRangeMake(index, 1);
 
     wk_clusterIteratorState *state = wk_clusterIteratorStateForThread();
