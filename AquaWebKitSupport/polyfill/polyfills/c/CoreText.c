@@ -10261,6 +10261,21 @@ static CTTypesetterRef wk_createForcedLevelTypesetter(CTUniCharProviderCallback 
             break;
         index += count;
     }
+    // Blocks no font of which is set again go to CoreText as blocks, the way the line kind's do.
+    bool setsAgain = reader.fallsBack;
+    wk_servedBlock *served = wk_servedBlocks(&reader);
+    for (CFIndex i = 0; i < reader.servedCount && !setsAgain; ++i) {
+        CTFontRef font = served[i].attributes ? (CTFontRef)CFDictionaryGetValue(served[i].attributes, kCTFontAttributeName) : NULL;
+        setsAgain = font && CFGetTypeID(font) == CTFontGetTypeID() && (wk_fontUsesSystemFallbackOnly(font) || wk_holdsCarriedOpenTypeSetting(font));
+    }
+    if (!setsAgain && reader.servedCount) {
+        wk_replayProvider storage;
+        wk_replayProvider *provider = wk_replayProviderBegin(&storage, &reader, NULL, 0);
+        CTTypesetterRef replayed = (CTTypesetterRef)wk_createFromReplay(WKNaturalTypesetter, provider, options);
+        wk_replayProviderEnd(provider);
+        wk_clusterFontProviderRelease(&reader);
+        return replayed;
+    }
     wk_providedText text;
     wk_providedTextInit(&text, &reader);
     CFAttributedStringRef string = wk_createProvidedString(&reader, &text);
