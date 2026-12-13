@@ -255,16 +255,26 @@ int main(void)
         if (!scratch || !destination)
             return 1;
         scratchFrames(&replacement, scratch, destination, width, height, 2, 0);
-        double replaced = scratchFrames(&replacement, scratch, destination, width, height, frames, 0);
+        // Each timing is the best of several passes, so a moment without the processor does not decide it.
+        enum { Passes = 8 };
+        double replaced = INFINITY;
+        for (int i = 0; i < Passes; i++)
+            replaced = fmin(replaced, scratchFrames(&replacement, scratch, destination, width, height, frames, 0));
         int last[3], first[3], cleared[3];
         readPixel(destination, 20 * (frames - 1) + 10, 10, last);
         readPixel(destination, 10, 10, first);
         readPixel(destination, 10, 100, cleared);
         scratchFrames(&system, scratch, destination, width, height, 2, 0);
-        double original = scratchFrames(&system, scratch, destination, width, height, frames, 0);
-        double flushed = scratchFrames(&system, scratch, destination, width, height, frames, 1);
+        double original = INFINITY;
+        double flushed = INFINITY;
+        for (int i = 0; i < Passes; i++) {
+            original = fmin(original, scratchFrames(&system, scratch, destination, width, height, frames, 0));
+            flushed = fmin(flushed, scratchFrames(&system, scratch, destination, width, height, frames, 1));
+        }
         printf("    ms per frame: replacements %.2f, 10.9 %.2f, 10.9 flushing the destination each frame %.2f\n", replaced, original, flushed);
-        check(replaced * 2 < original && replaced < flushed * 1.5 + 2, "A: no copy of the scratch surface per frame");
+        // A copy per frame costs what 10.9 pays unflushed; without one the cost is 10.9's with the destination
+        // flushed each frame. The replacement has to sit nearer the second, however busy the machine is.
+        check(replaced - flushed < (original - flushed) / 2 && replaced < flushed * 1.5 + 2, "A: no copy of the scratch surface per frame");
         printf("    last square %d,%d,%d, first square %d,%d,%d, elsewhere %d,%d,%d\n",
             last[0], last[1], last[2], first[0], first[1], first[2], cleared[0], cleared[1], cleared[2]);
         check(isColor(last, 0, 0, 255) && isColor(first, 0, 0, 255) && isColor(cleared, 0, 0, 0),
@@ -423,7 +433,7 @@ int main(void)
         fill(sprite, CGRectMake(0, 0, 20, 20), 1, 0, 0);
         CGContextFlush(sprite);
         double best[2] = { INFINITY, INFINITY };
-        for (int run = 0; run < 6; run++) {
+        for (int run = 0; run < 16; run++) {
             const Functions *functions = run & 1 ? &system : &replacement;
             double start = milliseconds();
             for (int i = 0; i < 1000; i++) {
