@@ -189,6 +189,7 @@ public:
     NetworkProcess& networkProcess() { return m_networkProcess.get(); }
 
     bool usesSingleWebProcess() const { return m_sharedPreferencesForWebProcess.usesSingleWebProcess; }
+    bool usesWebProcessNetworkingState() const { return m_usesWebProcessNetworkingState; } // AQUAWEBKIT: read by NetworkResourceLoader::sanitizeResponseIfPossible.
     bool blobFileAccessEnforcementEnabled() const { return m_sharedPreferencesForWebProcess.blobFileAccessEnforcementEnabled; }
 
     void didCleanupResourceLoader(NetworkResourceLoader&);

@@ -1574,6 +1574,11 @@ static bool shouldSanitizeResponse(const NetworkProcess& process, std::optional<
 
 ResourceResponse NetworkResourceLoader::sanitizeResponseIfPossible(ResourceResponse&& response, ResourceResponse::SanitizationType type)
 {
+    // AQUAWEBKIT: a web process that owns its networking state receives each response as loaded, Set-Cookie
+    // included; its injected bundle's resource load client reads those fields (StoreUI keeps its own cookie store).
+    if (m_connection->usesWebProcessNetworkingState())
+        return WTF::move(response);
+
     if (shouldSanitizeResponse(Ref { m_connection->networkProcess() }.get(), pageID(), parameters().options, originalRequest().url()))
         response.sanitizeHTTPHeaderFields(type);
 
