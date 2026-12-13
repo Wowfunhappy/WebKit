@@ -161,7 +161,10 @@ public:
 
     FontCascade::CodePath fontCodePath() const { return m_fontCodePath; }
     bool canUseSimpleFontCodePath() const { return fontCodePath() == FontCascade::CodePath::Simple; }
-    bool shouldUseSimpleGlyphOverflowCodePath() const { return fontCodePath() == FontCascade::CodePath::SimpleWithGlyphOverflow; }
+    // bool shouldUseSimpleGlyphOverflowCodePath() const { return fontCodePath() == FontCascade::CodePath::SimpleWithGlyphOverflow; }
+    // AQUAWEBKIT: text on either simple code path takes its glyph bounds per glyph. ComplexTextController creates a
+    // CoreText typesetter per text run, and on 10.9 that creation dominates layout under -webkit-line-box-contain: glyphs.
+    bool shouldUseSimpleGlyphOverflowCodePath() const { return fontCodePath() != FontCascade::CodePath::Complex; }
 
     virtual void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle);
 
