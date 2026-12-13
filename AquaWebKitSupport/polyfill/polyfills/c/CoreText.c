@@ -6597,42 +6597,91 @@ typedef struct {
     CGSize advances[];
 } wk_run_geometry;
 
-// GDEF class 3 identifies marks, including marks with a nonzero hmtx advance.
-static bool wk_runGlyphIsMark(CFDataRef gdef, CGGlyph glyph, CGFloat nominalAdvance)
+enum { WKRunGeometryInlineGlyphs = 96, WKMarkGlyphBytes = 65536 / 8 };
+
+// GDEF class 3 identifies marks, including marks with a nonzero hmtx advance. Sets the bit of every glyph
+// in that class; where class ranges overlap, the first range holding a glyph gives its class.
+static void wk_fillMarkGlyphs(CFDataRef gdef, uint8_t *marks)
 {
-    if (!gdef)
-        return !nominalAdvance;
     CFIndex length = CFDataGetLength(gdef);
     const uint8_t *bytes = CFDataGetBytePtr(gdef);
     if (length < 6)
-        return false;
+        return;
     unsigned offset = wk_be16(bytes + 4);
     if (!offset || offset + 4 > length)
-        return false;
+        return;
     const uint8_t *classes = bytes + offset;
     unsigned format = wk_be16(classes);
     if (format == 1) {
         if (offset + 6 > length)
-            return false;
+            return;
         unsigned start = wk_be16(classes + 2);
         unsigned count = wk_be16(classes + 4);
-        return glyph >= start && glyph - start < count && offset + 6 + 2 * count <= length
-            && wk_be16(classes + 6 + 2 * (glyph - start)) == 3;
+        if (offset + 6 + 2 * count > length)
+            return;
+        for (unsigned i = 0; i < count && start + i < 65536; ++i) {
+            if (wk_be16(classes + 6 + 2 * i) == 3)
+                marks[(start + i) >> 3] |= (uint8_t)(1u << ((start + i) & 7));
+        }
+        return;
     }
-    if (format == 2) {
-        unsigned count = wk_be16(classes + 2);
-        if (offset + 4 + 6 * count > length)
-            return false;
-        for (unsigned i = 0; i < count; ++i) {
-            const uint8_t *range = classes + 4 + 6 * i;
-            if (glyph >= wk_be16(range) && glyph <= wk_be16(range + 2))
-                return wk_be16(range + 4) == 3;
+    if (format != 2)
+        return;
+    unsigned count = wk_be16(classes + 2);
+    if (offset + 4 + 6 * count > length)
+        return;
+    uint8_t *classed = calloc(1, WKMarkGlyphBytes);
+    if (!classed)
+        abort();
+    for (unsigned i = 0; i < count; ++i) {
+        const uint8_t *range = classes + 4 + 6 * i;
+        unsigned first = wk_be16(range);
+        unsigned last = wk_be16(range + 2);
+        bool mark = wk_be16(range + 4) == 3;
+        for (unsigned glyph = first; glyph <= last; ++glyph) {
+            uint8_t bit = (uint8_t)(1u << (glyph & 7));
+            if (classed[glyph >> 3] & bit)
+                continue;
+            classed[glyph >> 3] |= bit;
+            if (mark)
+                marks[glyph >> 3] |= bit;
         }
     }
-    return false;
+    free(classed);
 }
 
-enum { WKRunGeometryInlineGlyphs = 96 };
+// One bit per glyph the font's GDEF puts in class 3, or NULL for a font without GDEF.
+static const uint8_t *wk_fontMarkGlyphs(CTFontRef font)
+{
+    static const void *key;
+    static const void *gdefKey;
+    if (!key) {
+        gdefKey = (const void *)sel_registerName("wk_runGDEF");
+        key = (const void *)sel_registerName("wk_runMarkGlyphs");
+    }
+    CFTypeRef cached = (CFTypeRef)objc_getAssociatedObject((id)(void *)font, key);
+    if (!cached) {
+        objc_sync_enter((id)(void *)font);
+        cached = (CFTypeRef)objc_getAssociatedObject((id)(void *)font, key);
+        if (!cached) {
+            CFDataRef gdef = wk_fontTable(font, gdefKey, kCTFontTableGDEF);
+            CFMutableDataRef marks = NULL;
+            if (gdef) {
+                marks = CFDataCreateMutable(kCFAllocatorDefault, 0);
+                if (!marks)
+                    abort();
+                CFDataSetLength(marks, WKMarkGlyphBytes);
+                wk_fillMarkGlyphs(gdef, CFDataGetMutableBytePtr(marks));
+            }
+            cached = marks ? (CFTypeRef)marks : (CFTypeRef)kCFNull;
+            objc_setAssociatedObject((id)(void *)font, key, (id)cached, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (marks)
+                CFRelease(marks);
+        }
+        objc_sync_exit((id)(void *)font);
+    }
+    return cached == (CFTypeRef)kCFNull ? NULL : CFDataGetBytePtr((CFDataRef)cached);
+}
 
 // Each glyph's origin against its base's pen position, and the pen's advance from base to base. Answers
 // whether any origin is off zero; with no advances and origins to fill, it stops at the first that is.
@@ -6646,10 +6695,7 @@ static bool wk_runBaseGeometry(CTRunRef run, CFIndex count, CGSize *advances, CG
     if (!font || !horizontal)
         return false;
 
-    static const void *gdefKey;
-    if (!gdefKey)
-        gdefKey = (const void *)sel_registerName("wk_runGDEF");
-    CFDataRef gdef = wk_fontTable(font, gdefKey, kCTFontTableGDEF);
+    const uint8_t *marks = wk_fontMarkGlyphs(font);
 
     CGGlyph inlineGlyphs[WKRunGeometryInlineGlyphs];
     CGPoint inlinePositions[WKRunGeometryInlineGlyphs];
@@ -6677,7 +6723,7 @@ static bool wk_runBaseGeometry(CTRunRef run, CFIndex count, CGSize *advances, CG
     }
     // A font without GDEF tells its marks by their nominal advance.
     const CGSize *nominal = NULL;
-    if (!gdef) {
+    if (!marks) {
         CGSize *copy = fitsInline ? inlineNominal : (nominalStorage = malloc(count * sizeof(CGSize)));
         if (!copy)
             abort();
@@ -6690,30 +6736,39 @@ static bool wk_runBaseGeometry(CTRunRef run, CFIndex count, CGSize *advances, CG
     else
         CTRunGetAdvances(run, CFRangeMake(count - 1, 1), &lastAdvance);
 
-#define WK_RUN_GLYPH_IS_MARK(i) wk_runGlyphIsMark(gdef, glyphs[i], nominal ? nominal[i].width : 0)
+#define WK_RUN_GLYPH_IS_MARK(i) (marks ? (marks[glyphs[i] >> 3] >> (glyphs[i] & 7)) & 1 : !nominal[i].width)
     CGPoint end = CGPointMake(positions[count - 1].x + lastAdvance.width, positions[count - 1].y + lastAdvance.height);
-    CFIndex firstBase = 0;
-    while (firstBase < count && WK_RUN_GLYPH_IS_MARK(firstBase))
-        ++firstBase;
-    CGFloat pen = firstBase < count ? positions[firstBase].x : end.x;
     bool hasOrigins = false;
-    for (CFIndex i = 0; i < count; ++i) {
-        CGPoint origin = CGPointMake(positions[i].x - pen, positions[i].y - end.y);
-        hasOrigins |= origin.x != 0 || origin.y != 0;
-        if (origins)
-            origins[i] = origin;
-        else if (hasOrigins)
-            break;
-        CGFloat nextPen = pen;
-        if (!WK_RUN_GLYPH_IS_MARK(i)) {
-            CFIndex nextBase = i + 1;
-            while (nextBase < count && WK_RUN_GLYPH_IS_MARK(nextBase))
-                ++nextBase;
-            nextPen = nextBase < count ? positions[nextBase].x : end.x;
+    bool hasMark = false;
+    for (CFIndex i = 0; i < count && !hasMark; ++i)
+        hasMark = WK_RUN_GLYPH_IS_MARK(i);
+    if (!hasMark && !advances && !origins) {
+        // Every glyph is a base, so each sits at its own pen position and only its height can be off.
+        for (CFIndex i = 0; i < count && !hasOrigins; ++i)
+            hasOrigins = positions[i].y - end.y != 0;
+    } else {
+        CFIndex firstBase = 0;
+        while (firstBase < count && WK_RUN_GLYPH_IS_MARK(firstBase))
+            ++firstBase;
+        CGFloat pen = firstBase < count ? positions[firstBase].x : end.x;
+        for (CFIndex i = 0; i < count; ++i) {
+            CGPoint origin = CGPointMake(positions[i].x - pen, positions[i].y - end.y);
+            hasOrigins |= origin.x != 0 || origin.y != 0;
+            if (origins)
+                origins[i] = origin;
+            else if (hasOrigins)
+                break;
+            CGFloat nextPen = pen;
+            if (!WK_RUN_GLYPH_IS_MARK(i)) {
+                CFIndex nextBase = i + 1;
+                while (nextBase < count && WK_RUN_GLYPH_IS_MARK(nextBase))
+                    ++nextBase;
+                nextPen = nextBase < count ? positions[nextBase].x : end.x;
+            }
+            if (advances)
+                advances[i] = CGSizeMake(nextPen - pen, 0);
+            pen = nextPen;
         }
-        if (advances)
-            advances[i] = CGSizeMake(nextPen - pen, 0);
-        pen = nextPen;
     }
 #undef WK_RUN_GLYPH_IS_MARK
     free(nominalStorage);
@@ -7522,9 +7577,48 @@ static CTFontRef wk_cascadeFontAt(wk_cascadeFonts *cascade, CFIndex index)
 
 enum { WKGlyphLookupLength = 128 };
 
+// What a font answers the same way each time it is asked, kept with the font: whether it falls back to
+// system fonts only, and which code points below U+3000 it has been seen to have a glyph for. Variation
+// selectors change the glyph of the character before them, so a lookup with one in it is not remembered.
+enum { WKFontFactsCoverageLimit = 0x3000, WKFontFactsCoverageWords = WKFontFactsCoverageLimit / 32 };
+
+typedef struct {
+    volatile int32_t systemFallbackOnly; // 0 not asked, 1 no, 2 yes.
+    volatile int32_t covered[WKFontFactsCoverageWords];
+} wk_fontFacts;
+
+static wk_fontFacts *wk_fontFactsFor(CTFontRef font)
+{
+    static const void *key;
+    if (!key)
+        key = (const void *)sel_registerName("wk_fontFacts");
+    CFDataRef facts = (CFDataRef)objc_getAssociatedObject((id)(void *)font, key);
+    if (!facts) {
+        objc_sync_enter((id)(void *)font);
+        facts = (CFDataRef)objc_getAssociatedObject((id)(void *)font, key);
+        if (!facts) {
+            CFMutableDataRef data = CFDataCreateMutable(kCFAllocatorDefault, 0);
+            if (!data)
+                abort();
+            CFDataSetLength(data, sizeof(wk_fontFacts));
+            objc_setAssociatedObject((id)(void *)font, key, (id)(void *)data, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            CFRelease(data);
+            facts = (CFDataRef)objc_getAssociatedObject((id)(void *)font, key);
+        }
+        objc_sync_exit((id)(void *)font);
+    }
+    return (wk_fontFacts *)(void *)CFDataGetMutableBytePtr((CFMutableDataRef)facts);
+}
+
+static bool wk_coverageIsRemembered(UniChar character)
+{
+    return character < WKFontFactsCoverageLimit && (character < 0x180B || character > 0x180D);
+}
+
 // Which code points of a block a font has glyphs for, looked up a window at a time.
 typedef struct {
     CTFontRef font;
+    wk_fontFacts *facts;
     const UniChar *characters;
     CFIndex length;
     CFIndex windowStart;
@@ -7536,6 +7630,7 @@ typedef struct {
 static void wk_coverageCursorInit(wk_coverageCursor *cursor, CTFontRef font, const UniChar *characters, CFIndex length)
 {
     cursor->font = font;
+    cursor->facts = NULL;
     cursor->characters = characters;
     cursor->length = length;
     cursor->windowStart = 0;
@@ -7553,6 +7648,14 @@ static CFIndex wk_nextUncoveredCharacter(wk_coverageCursor *cursor, CFIndex from
 {
     for (CFIndex position = from; position < limit; ) {
         if (position < cursor->windowStart || position >= cursor->windowStart + cursor->windowLength) {
+            if (!cursor->facts)
+                cursor->facts = wk_fontFactsFor(cursor->font);
+            CFIndex remembered = position;
+            while (remembered < limit && wk_coverageIsRemembered(cursor->characters[remembered])
+                && (cursor->facts->covered[cursor->characters[remembered] >> 5] & (int32_t)(1u << (cursor->characters[remembered] & 31))))
+                ++remembered;
+            if (remembered == limit)
+                return limit;
             CFIndex count = cursor->length - position;
             if (count > WKGlyphLookupLength) {
                 count = WKGlyphLookupLength;
@@ -7562,6 +7665,15 @@ static CFIndex wk_nextUncoveredCharacter(wk_coverageCursor *cursor, CFIndex from
             cursor->windowCovered = CTFontGetGlyphsForCharacters(cursor->font, cursor->characters + position, cursor->glyphs, count);
             cursor->windowStart = position;
             cursor->windowLength = count;
+            bool remembers = true;
+            for (CFIndex i = 0; i < count && remembers; ++i)
+                remembers = wk_coverageIsRemembered(cursor->characters[position + i]);
+            for (CFIndex i = 0; i < count && remembers; ++i) {
+                UniChar character = cursor->characters[position + i];
+                int32_t bit = (int32_t)(1u << (character & 31));
+                if (cursor->glyphs[i] && !(cursor->facts->covered[character >> 5] & bit))
+                    __sync_fetch_and_or(&cursor->facts->covered[character >> 5], bit);
+            }
         }
         if (cursor->windowCovered) {
             position = cursor->windowStart + cursor->windowLength;
@@ -8847,15 +8959,24 @@ static CTFontRef wk_findClusterFontRun(CTFontRef font, CFStringRef language, wk_
     return clusterFont;
 }
 
-static bool wk_fontUsesSystemFallbackOnly(CTFontRef font)
+static bool wk_fontFactsUseSystemFallbackOnly(wk_fontFacts *facts, CTFontRef font)
 {
+    int32_t remembered = facts->systemFallbackOnly;
+    if (remembered)
+        return remembered == 2;
     CFTypeRef attribute = CTFontCopyAttribute(font, kCTFontFallbackOptionAttribute);
     long option = 0;
     bool restricted = attribute && CFGetTypeID(attribute) == CFNumberGetTypeID()
         && CFNumberGetValue((CFNumberRef)attribute, kCFNumberLongType, &option) && option == 1;
     if (attribute)
         CFRelease(attribute);
+    facts->systemFallbackOnly = restricted ? 2 : 1;
     return restricted;
+}
+
+static bool wk_fontUsesSystemFallbackOnly(CTFontRef font)
+{
+    return wk_fontFactsUseSystemFallbackOnly(wk_fontFactsFor(font), font);
 }
 
 // Narrows a block CoreText is handed to its first part that is set one way, and sets it that way.
@@ -8873,8 +8994,9 @@ static void wk_serveBlock(wk_clusterFontProvider *provider, const UniChar *chara
     wk_blockClusters clusters = { .characters = characters, .length = length };
     wk_coverageCursor coverage;
     wk_coverageCursorInit(&coverage, font, characters, length);
+    coverage.facts = wk_fontFactsFor(font);
     // System-only requests select their fallback font before native shaping.
-    if (wk_fontUsesSystemFallbackOnly(font)) {
+    if (wk_fontFactsUseSystemFallbackOnly(coverage.facts, font)) {
         CFIndex uncovered = wk_nextUncoveredCharacter(&coverage, 0, length);
         if (uncovered < length) {
             UBreakIterator *iterator = wk_blockClusterIterator(&clusters);

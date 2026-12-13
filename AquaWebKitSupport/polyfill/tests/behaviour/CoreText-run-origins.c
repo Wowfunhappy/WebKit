@@ -103,16 +103,11 @@ static bool referenceGeometry(CTRunRef run, CFIndex count, CGSize *advances, CGP
 }
 
 // Lays the text out in the font and checks every run; answers whether any run reported origins.
-static bool checkRuns(const char *fontName, const char *utf8, int repeat)
+static bool checkString(const char *fontName, CFStringRef text, const char *utf8)
 {
     CFStringRef name = CFStringCreateWithCString(NULL, fontName, kCFStringEncodingUTF8);
     CTFontRef font = CTFontCreateWithName(name, 24, NULL);
     CFRelease(name);
-    CFMutableStringRef text = CFStringCreateMutable(NULL, 0);
-    CFStringRef unit = CFStringCreateWithCString(NULL, utf8, kCFStringEncodingUTF8);
-    for (int i = 0; i < repeat; ++i)
-        CFStringAppend(text, unit);
-    CFRelease(unit);
     const void *keys[] = { kCTFontAttributeName };
     const void *values[] = { font };
     CFDictionaryRef attributes = CFDictionaryCreate(NULL, keys, values, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
@@ -151,8 +146,32 @@ static bool checkRuns(const char *fontName, const char *utf8, int repeat)
     CFRelease(line);
     CFRelease(string);
     CFRelease(attributes);
-    CFRelease(text);
     CFRelease(font);
+    return anyOrigins;
+}
+
+static bool checkRuns(const char *fontName, const char *utf8, int repeat)
+{
+    CFMutableStringRef text = CFStringCreateMutable(NULL, 0);
+    CFStringRef unit = CFStringCreateWithCString(NULL, utf8, kCFStringEncodingUTF8);
+    for (int i = 0; i < repeat; ++i)
+        CFStringAppend(text, unit);
+    CFRelease(unit);
+    bool anyOrigins = checkString(fontName, text, utf8);
+    CFRelease(text);
+    return anyOrigins;
+}
+
+// A base letter under each mark of a block, so the fonts CoreText picks answer for every mark class they hold.
+static bool checkMarks(const char *fontName, UniChar base, UniChar firstMark, UniChar lastMark)
+{
+    CFMutableStringRef text = CFStringCreateMutable(NULL, 0);
+    for (UniChar mark = firstMark; mark <= lastMark; ++mark) {
+        const UniChar pair[] = { base, mark, ' ' };
+        CFStringAppendCharacters(text, pair, 3);
+    }
+    bool anyOrigins = checkString(fontName, text, fontName);
+    CFRelease(text);
     return anyOrigins;
 }
 
@@ -167,7 +186,16 @@ int main(void)
     marks |= checkRuns("Helvetica", "e\xCC\x81o\xCC\x88u\xCC\x82 ", 1);
     marks |= checkRuns("Thonburi", "\xE0\xB8\x97\xE0\xB8\xB5\xE0\xB9\x88\xE0\xB8\x99\xE0\xB8\xB5\xE0\xB9\x88 ", 60);
     marks |= checkRuns("Courier", "e\xCC\x81o\xCC\x88u\xCC\x82 ", 40);
-    check(marks, "positioned marks report origins", "Geeza Pro, Thonburi, Helvetica, Courier");
+    const char *fonts[] = { "Helvetica", "Times New Roman", "Arial", "Lucida Grande", "Geeza Pro", "Arial Hebrew",
+        "Thonburi", "Devanagari Sangam MN", "Hoefler Text", "Courier" };
+    for (size_t i = 0; i < sizeof(fonts) / sizeof(*fonts); ++i) {
+        marks |= checkMarks(fonts[i], 'a', 0x0300, 0x036F);
+        marks |= checkMarks(fonts[i], 0x05D1, 0x0591, 0x05C7);
+        marks |= checkMarks(fonts[i], 0x0628, 0x064B, 0x065F);
+        marks |= checkMarks(fonts[i], 0x0915, 0x0900, 0x094D);
+        marks |= checkMarks(fonts[i], 0x0E01, 0x0E31, 0x0E4E);
+    }
+    check(marks, "positioned marks report origins", "every font");
     if (failures)
         return 1;
     return 0;
