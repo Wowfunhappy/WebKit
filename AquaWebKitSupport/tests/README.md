@@ -167,3 +167,10 @@ click, a key press, or a hardware/manual step.
 | `widevine-keysystem-test.html` | `com.widevine.alpha` and `org.w3.clearkey` reach `requestMediaKeySystemAccess`, `createMediaKeys()` and `createSession()`; the Widevine arm instantiates Google's installed CDM | banner | the Widevine CDM installed (the page installs it on first run) |
 
 `python3 AquaWebKitSupport/tests/cdm-key-wait-teardown/run.py` compiles the production CDM proxy with assertions and checks 100 instance destructions during active key waits. It verifies cancellation and immediate failure of later waits on a detached proxy. The diagnostic links installed WebCore/JSC dependencies; browser MediaKeys replacement remains covered by the layout selection.
+
+`bash ycbcr-to-rgb/run.sh` checks the video presenter's Y'CbCr-to-R'G'B' conversion
+(`source/WebCore/platform/graphics/gstreamer/YCbCrToRGBMatrixCocoa.h`) against the matrix it
+implements: every luma level and a grid of all three components for BT.601, BT.709 and BT.2020
+limited range and BT.601 full range, each within one level, black to 0 and white to 255; then a
+1080p I420 frame through GStreamer's converter to AYUV and the matrix, with the time of that and of
+the converter's own ARGB conversion. It uses the published GStreamer libraries.

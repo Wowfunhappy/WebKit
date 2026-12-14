@@ -15,6 +15,7 @@
 #include "MediaPlayerPrivateGStreamer.h"
 #include "VideoFrameCV.h"
 #include "VideoLayerManagerObjC.h"
+#include "YCbCrToRGBMatrixCocoa.h"
 #include <AVFoundation/AVSampleBufferDisplayLayer.h>
 #include <Accelerate/Accelerate.h>
 #include <CoreVideo/CVPixelBuffer.h>
@@ -139,10 +140,19 @@ static bool sampleIsDirectlyConvertible(GstSample* sample, const GstVideoInfo& i
         && presentationSize == IntSize { GST_VIDEO_INFO_WIDTH(&info), GST_VIDEO_INFO_HEIGHT(&info) };
 }
 
+// The format a frame that is not copied as it is downloads in: AYUV, which keeps a Y'CbCr frame's colorimetry
+// for YCbCrToRGBMatrixCocoa.h's matrix, or the RGB format given.
+static GstVideoFormat downloadFormat(const GstVideoInfo& info, GstVideoFormat rgbFormat)
+{
+    YCbCrToRGBMatrix matrix;
+    return GST_VIDEO_INFO_IS_YUV(&info) && makeYCbCrToRGBMatrix(info.colorimetry, RGBPixelOrder::ARGB, matrix) ? GST_VIDEO_FORMAT_AYUV : rgbFormat;
+}
+
 // Mavericks' AVSampleBufferDisplayLayer conforms every frame it is given to 32ARGB on the CPU
 // (VTPixelBufferConformer, attributes { PixelFormatType: 32 }) and passes a 32ARGB frame through, so
-// the presenter converts each frame once, with GStreamer's converter, into that format. The player owns
-// the converter, which serves one input format.
+// the presenter converts each frame once into that format. GStreamer's converter repacks a Y'CbCr frame
+// as AYUV in the frame's own colorimetry, and YCbCrToRGBMatrixCocoa.h's matrix makes that R'G'B'. The
+// player owns the converter, which serves one input format.
 static RetainPtr<CVPixelBufferRef> displayLayerPixelBuffer(const GRefPtr<GstSample>& sample, PlatformVideoColorSpace colorSpace, GUniquePtr<GstVideoConverter>& converter, GstVideoInfo& converterInput)
 {
     @autoreleasepool {
@@ -152,11 +162,15 @@ static RetainPtr<CVPixelBufferRef> displayLayerPixelBuffer(const GRefPtr<GstSamp
         auto width = GST_VIDEO_INFO_WIDTH(&input);
         auto height = GST_VIDEO_INFO_HEIGHT(&input);
         // The RGB result keeps the source's primaries and transfer function.
+        YCbCrToRGBMatrix matrix;
+        bool appliesMatrix = GST_VIDEO_INFO_IS_YUV(&input) && makeYCbCrToRGBMatrix(input.colorimetry, RGBPixelOrder::ARGB, matrix);
         GstVideoInfo output;
-        gst_video_info_set_interlaced_format(&output, GST_VIDEO_FORMAT_ARGB, GST_VIDEO_INFO_INTERLACE_MODE(&input), width, height);
+        gst_video_info_set_interlaced_format(&output, appliesMatrix ? GST_VIDEO_FORMAT_AYUV : GST_VIDEO_FORMAT_ARGB, GST_VIDEO_INFO_INTERLACE_MODE(&input), width, height);
         output.colorimetry = input.colorimetry;
-        output.colorimetry.matrix = GST_VIDEO_COLOR_MATRIX_RGB;
-        output.colorimetry.range = GST_VIDEO_COLOR_RANGE_0_255;
+        if (!appliesMatrix) {
+            output.colorimetry.matrix = GST_VIDEO_COLOR_MATRIX_RGB;
+            output.colorimetry.range = GST_VIDEO_COLOR_RANGE_0_255;
+        }
         GST_VIDEO_INFO_PAR_N(&output) = GST_VIDEO_INFO_PAR_N(&input);
         GST_VIDEO_INFO_PAR_D(&output) = GST_VIDEO_INFO_PAR_D(&input);
         GST_VIDEO_INFO_FPS_N(&output) = GST_VIDEO_INFO_FPS_N(&input);
@@ -190,6 +204,8 @@ static RetainPtr<CVPixelBufferRef> displayLayerPixelBuffer(const GRefPtr<GstSamp
             return nullptr;
         gst_video_converter_frame(converter.get(), &source, &destination);
         gst_video_frame_unmap(&destination);
+        if (appliesMatrix && !convertAYUVToRGB(matrix, base, width, height, stride))
+            return nullptr;
         // GStreamer's alpha is straight; the display layer composites premultiplied 32ARGB.
         if (GST_VIDEO_INFO_HAS_ALPHA(&input)) {
             vImage_Buffer frame { base, static_cast<vImagePixelCount>(height), static_cast<vImagePixelCount>(width), stride };
@@ -210,9 +226,13 @@ static RetainPtr<CVPixelBufferRef> pixelBufferFromSample(const GRefPtr<GstSample
         if (!gst_video_info_from_caps(&info, gst_sample_get_caps(sample.get())))
             return nullptr;
         auto format = GST_VIDEO_INFO_FORMAT(&info);
-        if (format != GST_VIDEO_FORMAT_BGRA && format != GST_VIDEO_FORMAT_NV12 && format != GST_VIDEO_FORMAT_I420)
+        if (format != GST_VIDEO_FORMAT_BGRA && format != GST_VIDEO_FORMAT_AYUV && format != GST_VIDEO_FORMAT_NV12 && format != GST_VIDEO_FORMAT_I420)
             return nullptr;
-        OSType pixelFormat = format == GST_VIDEO_FORMAT_BGRA ? kCVPixelFormatType_32BGRA
+        // An AYUV sample becomes BGRA through its colorimetry's matrix.
+        YCbCrToRGBMatrix matrix;
+        if (format == GST_VIDEO_FORMAT_AYUV && !makeYCbCrToRGBMatrix(info.colorimetry, RGBPixelOrder::BGRA, matrix))
+            return nullptr;
+        OSType pixelFormat = format == GST_VIDEO_FORMAT_BGRA || format == GST_VIDEO_FORMAT_AYUV ? kCVPixelFormatType_32BGRA
             : colorSpace.fullRange.value_or(false) ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
         IntSize size { GST_VIDEO_INFO_WIDTH(&info), GST_VIDEO_INFO_HEIGHT(&info) };
         auto pixelBuffer = GStreamerVideoFrameConverter::singleton().pooledPixelBuffer(size, pixelFormat);
@@ -231,8 +251,10 @@ static RetainPtr<CVPixelBufferRef> pixelBufferFromSample(const GRefPtr<GstSample
             for (size_t y = 0; y < rows; ++y)
                 memcpy(destination + y * destinationStride, source + static_cast<ptrdiff_t>(y) * sourceStride, rowBytes);
         };
-        if (format == GST_VIDEO_FORMAT_BGRA) {
+        if (format == GST_VIDEO_FORMAT_BGRA || format == GST_VIDEO_FORMAT_AYUV) {
             copyRows(0, static_cast<uint8_t*>(CVPixelBufferGetBaseAddress(pixelBuffer.get())), CVPixelBufferGetBytesPerRow(pixelBuffer.get()), size.width() * 4, size.height());
+            if (format == GST_VIDEO_FORMAT_AYUV && !convertAYUVToRGB(matrix, CVPixelBufferGetBaseAddress(pixelBuffer.get()), size.width(), size.height(), CVPixelBufferGetBytesPerRow(pixelBuffer.get())))
+                return nullptr;
             colorSpace.matrix = std::nullopt;
             colorSpace.fullRange = true;
         } else {
@@ -268,9 +290,9 @@ CVPixelBufferRef VideoFrameGStreamer::pixelBuffer() const
     Locker locker { m_cvPixelBufferLock };
     if (!m_cvPixelBuffer) {
         auto format = pixelFormat();
-        bool directFormat = format == GST_VIDEO_FORMAT_BGRA || format == GST_VIDEO_FORMAT_NV12 || format == GST_VIDEO_FORMAT_I420;
+        bool directFormat = format == GST_VIDEO_FORMAT_BGRA || format == GST_VIDEO_FORMAT_AYUV || format == GST_VIDEO_FORMAT_NV12 || format == GST_VIDEO_FORMAT_I420;
         auto sample = directFormat && sampleIsDirectlyConvertible(m_sample.get(), m_info.info, presentationSize())
-            ? m_sample : const_cast<VideoFrameGStreamer*>(this)->downloadSample(GST_VIDEO_FORMAT_BGRA);
+            ? m_sample : const_cast<VideoFrameGStreamer*>(this)->downloadSample(downloadFormat(m_info.info, GST_VIDEO_FORMAT_BGRA));
         if (sample)
             m_cvPixelBuffer = pixelBufferFromSample(sample, colorSpace());
     }
@@ -429,7 +451,7 @@ void MediaPlayerPrivateGStreamer::pushSampleToVideoLayer(bool isDuplicateSample)
         return;
     Ref frame = VideoFrameGStreamer::createWrappedSample(sample);
     if (!sampleIsDirectlyConvertible(sample.get(), frame->info(), frame->presentationSize()))
-        sample = frame->downloadSample(GST_VIDEO_FORMAT_ARGB);
+        sample = frame->downloadSample(downloadFormat(frame->info(), GST_VIDEO_FORMAT_ARGB));
     if (!sample)
         return;
     RetainPtr pixelBuffer = displayLayerPixelBuffer(sample, frame->colorSpace(), m_displayLayerConverter, m_displayLayerConverterInput);

@@ -44,8 +44,9 @@ using namespace WebCore;
 // CAIRO_FORMAT_RGB24 used to render the video buffers is little/big endian dependant.
 #if G_BYTE_ORDER == G_LITTLE_ENDIAN
 #if PLATFORM(COCOA) && !USE(COORDINATED_GRAPHICS)
-// AQUAWEBKIT: the Cocoa presenter accepts planar YUV and packed RGB in IOSurface buffers.
-#define GST_CAPS_FORMAT "{ NV12, I420, BGRA }"
+// AQUAWEBKIT: the Cocoa presenter accepts planar and packed YUV and packed RGB; a frame that is
+// neither 4:2:0 nor RGB arrives as AYUV, with its own colorimetry.
+#define GST_CAPS_FORMAT "{ NV12, I420, AYUV, BGRA }"
 #else
 #define GST_CAPS_FORMAT "{ BGRx, BGRA }"
 #endif // AQUAWEBKIT: Cocoa sink format.
