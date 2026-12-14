@@ -53,7 +53,7 @@ int main()
         NSDictionary* pac = @{ @"ProxyAutoConfigEnable": @1, @"ProxyAutoConfigURLString": [NSURL fileURLWithPath:file].absoluteString };
         // CF classifies an HTTP CONNECT route as HTTPS for an HTTPS target.
         resolve(@"https://proxy-target.invalid/", pac, kCFProxyTypeHTTPS, @"127.0.0.1", 18985);
-        resolve(@"https://direct.test/", pac, kCFProxyTypeNone);
+        resolve(@"https://direct.test/", pac, kCFProxyTypeNone, nil, 0, @[ [NSString stringWithFormat:@"%@:0", kCFProxyTypeNone] ]);
         resolve(@"http://failover.test/", pac, kCFProxyTypeHTTP, @"127.0.0.1", 18959,
             @[ [NSString stringWithFormat:@"%@:18959", kCFProxyTypeHTTP], [NSString stringWithFormat:@"%@:18985", kCFProxyTypeHTTP], [NSString stringWithFormat:@"%@:0", kCFProxyTypeNone] ]);
         [[NSFileManager defaultManager] removeItemAtPath:[NSString stringWithUTF8String:directory] error:nil];

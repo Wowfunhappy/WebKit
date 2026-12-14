@@ -88,11 +88,13 @@ void CocoaCurlProxyResolver::resolved(CFArrayRef proxies, CFErrorRef error)
         return;
     // CFNetworkCopyProxiesForURL answers a script's entry followed by kCFProxyTypeNone. CFNetwork's loads, measured
     // on this host, connect directly once the script's proxies have refused them, and when the script cannot be loaded.
+    // A script's answer that ends in the entry that follows it is one attempt at that entry.
     if (RetainPtr following = std::exchange(m_entriesAfterScript, nullptr)) {
         if (error || !proxies || !CFArrayGetCount(proxies))
             return resolved(following.get(), nullptr);
         auto routes = adoptCF(CFArrayCreateMutableCopy(kCFAllocatorDefault, 0, proxies));
-        CFArrayAppendArray(routes.get(), following.get(), CFRangeMake(0, CFArrayGetCount(following.get())));
+        CFIndex first = CFEqual(CFArrayGetValueAtIndex(proxies, CFArrayGetCount(proxies) - 1), CFArrayGetValueAtIndex(following.get(), 0)) ? 1 : 0;
+        CFArrayAppendArray(routes.get(), following.get(), CFRangeMake(first, CFArrayGetCount(following.get()) - first));
         return finish(routes.get(), { });
     }
     if (error || !proxies || !CFArrayGetCount(proxies)) {
