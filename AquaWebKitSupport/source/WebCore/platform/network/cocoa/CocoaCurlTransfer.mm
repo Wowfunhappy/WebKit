@@ -509,12 +509,15 @@ CocoaCurlCacheLookup lookUpCocoaCurlCachedResponse(NetworkStorageSession* storag
 HTTPHeaderMap cocoaCurlCacheValidators(const ResourceRequest& request, NSCachedURLResponse *entry)
 {
     HTTPHeaderMap validators;
+    // A request that is already conditional carries its own validators, as in NetworkResourceLoader::validateCacheEntry.
+    if (request.isConditional())
+        return validators;
     ResourceResponse response([entry response]);
     auto entityTag = response.httpHeaderField(HTTPHeaderName::ETag);
-    if (!entityTag.isEmpty() && !request.hasHTTPHeaderField(HTTPHeaderName::IfNoneMatch))
+    if (!entityTag.isEmpty())
         validators.set(HTTPHeaderName::IfNoneMatch, entityTag);
     auto lastModified = response.httpHeaderField(HTTPHeaderName::LastModified);
-    if (!lastModified.isEmpty() && !request.hasHTTPHeaderField(HTTPHeaderName::IfModifiedSince))
+    if (!lastModified.isEmpty())
         validators.set(HTTPHeaderName::IfModifiedSince, lastModified);
     return validators;
 }

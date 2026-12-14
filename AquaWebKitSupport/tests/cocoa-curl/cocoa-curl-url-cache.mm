@@ -468,6 +468,20 @@ int main()
             }
         }
 
+        {
+            ResourceRequest request(URL { makeString("http://127.0.0.1:18981/cache/validators/"_s, run) });
+            ResourceResponse response(URL { request.url() }, "text/plain"_s, 0, "UTF-8"_s);
+            response.setHTTPStatusCode(200);
+            response.setHTTPHeaderField(HTTPHeaderName::ETag, "\"v1\""_s);
+            response.setHTTPHeaderField(HTTPHeaderName::LastModified, "Tue, 01 Dec 2026 00:00:00 GMT"_s);
+            auto entry = createCocoaCurlCachedResponse(&storage, request, response, { }, WallTime::now());
+            auto validators = cocoaCurlCacheValidators(request, entry.get());
+            expect("an unconditional request is revalidated with the stored entity tag and date"_s,
+                validators.get(HTTPHeaderName::IfNoneMatch) == "\"v1\""_s && validators.get(HTTPHeaderName::IfModifiedSince) == "Tue, 01 Dec 2026 00:00:00 GMT"_s);
+            request.setHTTPHeaderField(HTTPHeaderName::IfModifiedSince, "Tue, 01 Jan 1980 01:00:00 GMT"_s);
+            expect("a conditional request keeps its own validators alone"_s, cocoaCurlCacheValidators(request, entry.get()).isEmpty());
+        }
+
         [[NSFileManager defaultManager] removeItemAtPath:directory error:nil];
         printf("Cocoa curl URL cache: FAILED=%u\n", failures);
     }
