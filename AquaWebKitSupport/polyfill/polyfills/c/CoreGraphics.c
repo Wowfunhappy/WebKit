@@ -3790,6 +3790,18 @@ static bool wk_insideOffscreenSurfaceLayer(CGContextRef context)
     return inside;
 }
 
+static bool wk_hasSurfaceLayer(CGContextRef context)
+{
+    if (!__atomic_load_n(&wk_surfaceLayerCount, __ATOMIC_ACQUIRE))
+        return false;
+    bool has = false;
+    pthread_mutex_lock(&wk_transparencyLayerLock);
+    for (struct wk_surface_layer *layer = wk_surfaceLayers; layer && !has; layer = layer->next)
+        has = layer->context == context;
+    pthread_mutex_unlock(&wk_transparencyLayerLock);
+    return has;
+}
+
 static void wk_pushSurfaceLayer(CGContextRef context, wk_surface_layer_kind kind, const wk_blend_read_back *readBack, CGFloat alpha)
 {
     struct wk_surface_layer *layer = malloc(sizeof(*layer));
@@ -3909,8 +3921,12 @@ static bool wk_modeTakesReadBack(CGContextRef context, CGBlendMode mode)
 static void wk_beginSurfaceLayer(CGContextRef context)
 {
     bool surface = context && wk_drawsThroughCoreAnimationIOSurface(context);
-    if (!surface && !wk_readsBackLayers(context))
+    if (!surface && !wk_readsBackLayers(context)) {
+        // A layer inside a recorded one is recorded too: CGContextEndTransparencyLayer takes the context's innermost record.
+        if (context && wk_hasSurfaceLayer(context))
+            wk_pushSurfaceLayer(context, wk_layerOffscreen, NULL, 1);
         return;
+    }
     wk_blend_read_back readBack;
     CGStyleRef style = CGContextGetStyle(context);
     CGFloat alpha = CGContextGetAlpha(context);

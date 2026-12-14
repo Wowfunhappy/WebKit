@@ -37,6 +37,7 @@ static void *systemFunction(const char *name)
     return found ? NSAddressOfSymbol(found) : 0;
 }
 
+void wk_beginBlendingGroupLayer(CGContextRef);
 static const CGBitmapInfo kBGRA = (CGBitmapInfo)kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little;
 static int failures;
 
@@ -351,6 +352,46 @@ int main(void)
         free(before);
         CGImageRelease(backdrop);
         CGImageRelease(source);
+    }
+
+    // A blending group on a bitmap holding a transparency layer that holds another, as a masked box inside an isolated
+    // group paints: each layer's end closes that layer, and the result is 10.9's own for the same nesting.
+    {
+        void (*beginLayer)(CGContextRef, CFDictionaryRef) = (void (*)(CGContextRef, CFDictionaryRef))systemFunction("_CGContextBeginTransparencyLayer");
+        void (*endLayer)(CGContextRef) = (void (*)(CGContextRef))systemFunction("_CGContextEndTransparencyLayer");
+        CGImageRef backdrop = createGrid(sRGB, 0, 1);
+        CGRect all = CGRectMake(0, 0, kCount, kCount), half = CGRectMake(0, 0, kCount / 2, kCount);
+        uint8_t *ours = calloc(kCount * kCount, 4), *stock = calloc(kCount * kCount, 4);
+        CGContextRef contexts[2] = { CGBitmapContextCreate(ours, kCount, kCount, 8, kCount * 4, sRGB, kBGRA), CGBitmapContextCreate(stock, kCount, kCount, 8, kCount * 4, sRGB, kBGRA) };
+        for (int i = 0; i < 2; i++) {
+            CGContextRef context = contexts[i];
+            void (*begin)(CGContextRef, CFDictionaryRef) = i ? beginLayer : CGContextBeginTransparencyLayer;
+            void (*end)(CGContextRef) = i ? endLayer : CGContextEndTransparencyLayer;
+            CGContextDrawImage(context, all, backdrop);
+            if (i)
+                beginLayer(context, NULL);
+            else
+                wk_beginBlendingGroupLayer(context);
+            begin(context, NULL);
+            CGContextSetRGBFillColor(context, 0.2, 0.4, 0.8, 1);
+            CGContextFillRect(context, all);
+            CGContextSaveGState(context);
+            CGContextSetBlendMode(context, kCGBlendModeDestinationIn);
+            begin(context, NULL);
+            CGContextSetBlendMode(context, kCGBlendModeNormal);
+            CGContextSetRGBFillColor(context, 0, 0, 0, 1);
+            CGContextFillRect(context, half);
+            end(context);
+            CGContextRestoreGState(context);
+            end(context);
+            end(context);
+        }
+        check(!memcmp(ours, stock, kCount * kCount * 4), "nested transparency layers inside a blending group on a bitmap are 10.9's own");
+        CGContextRelease(contexts[0]);
+        CGContextRelease(contexts[1]);
+        free(ours);
+        free(stock);
+        CGImageRelease(backdrop);
     }
 
     // A frame-sized hue draw, against 10.9's own: the best of three after a warm-up.
