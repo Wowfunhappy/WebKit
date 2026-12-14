@@ -18,7 +18,7 @@ The text of the GPL, version 2, is reproduced below under "x264" and "GNU Genera
 
 WebCore.framework includes Mozilla's Readability, which is licensed under the Apache License 2.0, reproduced below under "Readability".
 
-Portions of WebKit, the Readerable.js script from Firefox included in WebCore.framework, and the closed-caption GStreamer plug-in are licensed under the Mozilla Public License 2.0, reproduced below under "Mozilla Public License 2.0" and "Rust crate gst-plugin-closedcaption 0.15.2 (MPL-2.0)".
+Portions of WebKit, the Readerable.js script from Firefox included in WebCore.framework, and the closed-caption GStreamer plug-in are licensed under the Mozilla Public License 2.0, reproduced below under "Mozilla Public License 2.0" and "Rust crate gst-plugin-closedcaption 0.15.4 (MPL-2.0)".
 
 The 32-bit (i386) code of JavaScriptCore, WebCore, WebKit and WebKit2 is unmodified code from OS X 10.9.5. Its source code is the Safari-537.78.2 tag in the repository above, and its licenses are reproduced below under "OS X 10.9.5 WebKit (32-bit code)". WebKit.framework's localized panels and BridgeSupport file, and the OS X 10.9.5 translations in WebCore.framework's localized strings, are Apple software and are not covered by the licenses below.
 

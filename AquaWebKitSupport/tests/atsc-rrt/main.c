@@ -9,7 +9,7 @@ static void add_name(GPtrArray *names, const char *text)
     memcpy(name->iso_639_langcode, "eng", 4);
     name->segments = g_ptr_array_new_with_free_func(free_segment);
     GstMpegtsAtscStringSegment *segment = g_new0(GstMpegtsAtscStringSegment, 1);
-    segment->compressed_data = (guint8 *)text;
+    segment->compressed_data = g_memdup2(text, strlen(text));
     segment->compressed_data_size = strlen(text);
     g_ptr_array_add(name->segments, segment);
     g_ptr_array_add(names, name);

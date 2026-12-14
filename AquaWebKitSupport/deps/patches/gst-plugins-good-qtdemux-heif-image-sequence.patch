@@ -1,6 +1,6 @@
 --- a/gst/isomp4/fourcc.h
 +++ b/gst/isomp4/fourcc.h
-@@ -228,6 +228,7 @@
+@@ -230,6 +230,7 @@
  #define FOURCC_payl     GST_MAKE_FOURCC('p','a','y','l')
  #define FOURCC_pcst     GST_MAKE_FOURCC('p','c','s','t')
  #define FOURCC_pgap     GST_MAKE_FOURCC('p','g','a','p')
@@ -8,7 +8,7 @@
  #define FOURCC_png      GST_MAKE_FOURCC('p','n','g',' ')
  #define FOURCC_pnot     GST_MAKE_FOURCC('p','n','o','t')
  #define FOURCC_qt__     GST_MAKE_FOURCC('q','t',' ',' ')
-@@ -358,6 +359,7 @@
+@@ -360,6 +361,7 @@
  #define FOURCC_isom     GST_MAKE_FOURCC('i','s','o','m')
  #define FOURCC_mp41     GST_MAKE_FOURCC('m','p','4','1')
  #define FOURCC_mp42     GST_MAKE_FOURCC('m','p','4','2')
@@ -18,7 +18,7 @@
  
 --- a/gst/isomp4/qtdemux.c
 +++ b/gst/isomp4/qtdemux.c
-@@ -14888,6 +14888,36 @@
+@@ -15004,6 +15004,36 @@
    }
  }
  
@@ -55,7 +55,7 @@
  /* parse the traks.
   * With each track we associate a new QtDemuxStream that contains all the info
   * about the trak.
-@@ -15052,6 +15082,8 @@
+@@ -15168,6 +15198,8 @@
    len = QT_UINT32 ((guint8 *) hdlr->data);
    if (len >= 20)
      stream->subtype = QT_FOURCC ((guint8 *) hdlr->data + 16);

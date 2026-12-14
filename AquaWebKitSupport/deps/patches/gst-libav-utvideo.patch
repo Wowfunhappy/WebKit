@@ -1,6 +1,6 @@
 --- a/ext/libav/gstavcodecmap.c
 +++ b/ext/libav/gstavcodecmap.c
-@@ -1067,6 +1067,7 @@
+@@ -1103,6 +1103,7 @@
      case AV_CODEC_ID_XMA2:
      case AV_CODEC_ID_MACE3:
      case AV_CODEC_ID_MACE6:
@@ -8,7 +8,7 @@
      case AV_CODEC_ID_HUFFYUV:
      case AV_CODEC_ID_FFVHUFF:
      case AV_CODEC_ID_CYUV:
-@@ -1747,6 +1748,11 @@
+@@ -1783,6 +1784,11 @@
      }
        break;
  
@@ -20,7 +20,7 @@
      case AV_CODEC_ID_HUFFYUV:
        caps =
            gst_ff_vid_caps_new (context, NULL, codec_id, encode,
-@@ -4800,6 +4806,9 @@
+@@ -4836,6 +4842,9 @@
      }
      if (id != AV_CODEC_ID_NONE)
        video = TRUE;

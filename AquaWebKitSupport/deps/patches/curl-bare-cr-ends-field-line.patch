@@ -23,10 +23,10 @@
 
 --- a/lib/http.c
 +++ b/lib/http.c
-@@ -4268,6 +4268,24 @@
+@@ -4287,6 +4287,24 @@
    return result;
  }
-
+ 
 +/* A bare CR ends a field line: the value stops there, the rest of the line is
 +   dropped and the transfer continues, which is the response CFNetwork hands its
 +   clients and what a browser on this platform reads. The buffer this shortens is
@@ -48,7 +48,7 @@
  static CURLcode http_rw_hd(struct Curl_easy *data,
                             const char *hd, size_t hdlen,
                             const char *buf_remain, size_t blen,
-@@ -4495,6 +4513,7 @@
+@@ -4514,6 +4532,7 @@
      else {
        /* the header data we hold is a complete header, pass it on */
        size_t ignore_this;
@@ -56,10 +56,10 @@
        result = http_rw_hd(data, curlx_dyn_ptr(&data->state.headerb),
                            curlx_dyn_len(&data->state.headerb),
                            NULL, 0, &ignore_this);
-@@ -4620,6 +4639,9 @@
+@@ -4639,6 +4658,9 @@
        }
      }
-
+ 
 +    http_end_field_line_at_bare_cr(&data->state.headerb);
 +    hlen = curlx_dyn_len(&data->state.headerb);
 +    hd = curlx_dyn_ptr(&data->state.headerb);

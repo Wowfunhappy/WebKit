@@ -29,7 +29,7 @@
  #define H2_BINSETTINGS_LEN 80
  
  struct cf_h2_ctx {
-@@ -216,17 +210,22 @@
+@@ -218,17 +212,22 @@
                                  struct Curl_easy *data,
                                  struct cf_h2_ctx *ctx)
  {
@@ -60,7 +60,7 @@
  }
  
  static ssize_t populate_binsettings(uint8_t *binsettings,
-@@ -2013,7 +2012,7 @@
+@@ -2033,7 +2032,7 @@
                nghttp2_session_get_stream_effective_local_window_size(
                  ctx->h2, stream->id),
                nghttp2_session_get_local_window_size(ctx->h2),
@@ -69,7 +69,7 @@
  
    CF_DATA_RESTORE(cf, save);
    return result;
-@@ -2065,6 +2064,62 @@
+@@ -2085,6 +2084,62 @@
    return CURLE_OK;
  }
  
@@ -132,7 +132,7 @@
  static CURLcode h2_submit(struct h2_stream_ctx **pstream,
                            struct Curl_cfilter *cf, struct Curl_easy *data,
                            const uint8_t *buf, size_t len,
-@@ -2107,6 +2162,10 @@
+@@ -2127,6 +2182,10 @@
    result = Curl_http_req_to_h2(&h2_headers, stream->h1.req, data);
    if(result)
      goto out;
@@ -143,7 +143,7 @@
    /* no longer needed */
    Curl_h1_req_parse_free(&stream->h1);
  
-@@ -2478,7 +2537,7 @@
+@@ -2495,7 +2554,7 @@
    }
  
    rc = nghttp2_session_set_local_window_size(ctx->h2, NGHTTP2_FLAG_NONE, 0,

@@ -11,9 +11,9 @@
 # which is what any AV1 stream does here.
 #
 # Clearing the flag once that fallback has produced the buffer gives the non-DR1 path the same
-# transition get_buffer2 performs for every DR1 decoder, where the clear is likewise
-# unconditional. The clear is idempotent on the direct-rendering path, which has already done
-# it. GST_FFMPEG_VIDEO_CODEC_FRAME_FLAG_ALLOCATED, which get_buffer2 sets alongside, is not
+# transition get_buffer2 performs for every DR1 decoder: the flag is cleared unless the input
+# buffer carries GST_BUFFER_FLAG_DECODE_ONLY, which keeps the frame decode-only. The clear is
+# idempotent on the direct-rendering path, which has already done it. GST_FFMPEG_VIDEO_CODEC_FRAME_FLAG_ALLOCATED, which get_buffer2 sets alongside, is not
 # mirrored: its readers are the ghost-frame sweep below (which tests DECODE_ONLY) and the
 # input-frame unset further down, neither of which consults it on this path.
 #
@@ -23,14 +23,17 @@
 # Applied by build_deps with patch -p1.
 --- a/ext/libav/gstavviddec.c
 +++ b/ext/libav/gstavviddec.c
-@@ -2219,6 +2219,11 @@
+@@ -2225,6 +2225,14 @@
    if (G_UNLIKELY (*ret != GST_FLOW_OK))
      goto no_output;
  
-+  /* A buffer has been requested for this frame, so it is no longer void. Decoders
-+   * that allocate through get_buffer2 have already cleared this there. */
-+  GST_VIDEO_CODEC_FRAME_FLAG_UNSET (output_frame,
-+      GST_VIDEO_CODEC_FRAME_FLAG_DECODE_ONLY);
++  /* A buffer has been requested for this frame, so it is no longer void unless
++   * the upstream buffer was marked decode-only. Decoders that allocate through
++   * get_buffer2 have already cleared this there. */
++  if (!GST_BUFFER_FLAG_IS_SET (output_frame->input_buffer,
++          GST_BUFFER_FLAG_DECODE_ONLY))
++    GST_VIDEO_CODEC_FRAME_FLAG_UNSET (output_frame,
++        GST_VIDEO_CODEC_FRAME_FLAG_DECODE_ONLY);
 +
    /* Mark corrupted frames as corrupted */
    if (ffmpegdec->picture->flags & AV_FRAME_FLAG_CORRUPT)

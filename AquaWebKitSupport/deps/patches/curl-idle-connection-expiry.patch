@@ -11,40 +11,32 @@
  } CURLMinfo_offt;
 --- a/lib/conncache.c
 +++ b/lib/conncache.c
-@@ -638,6 +638,9 @@
+@@ -706,6 +706,9 @@
   *
   * Return TRUE if idle connection kept in pool, FALSE if closed.
   */
 +static void cpool_schedule_idle_expiry_locked(struct cpool *,
 +                                              struct Curl_easy *);
 +
- bool Curl_cpool_conn_now_idle(struct Curl_easy *data,
-                               struct connectdata *conn)
- {
-@@ -686,6 +689,17 @@
-       CPOOL_UNLOCK(cpool, admin);
+ static bool cpool_conn_now_idle(struct cpool *cpool,
+                                 struct Curl_easy *data,
+                                 struct connectdata *conn,
+@@ -748,6 +751,9 @@
+     }
    }
  
-+  if(kept && cpool && data->set.conn_max_idle_ms) {
-+    bool do_lock = !CPOOL_IS_LOCKED(cpool);
-+
-+    admin = Curl_get_admin(data);
-+    if(do_lock)
-+      CPOOL_LOCK(cpool, admin);
-+    cpool_schedule_idle_expiry_locked(cpool, admin);
-+    if(do_lock)
-+      CPOOL_UNLOCK(cpool, admin);
-+  }
++  if(kept && cpool && data->set.conn_max_idle_ms)
++    cpool_schedule_idle_expiry_locked(cpool, Curl_get_admin(data));
 +
    return kept;
  }
  
-@@ -734,6 +748,52 @@
-   struct curltime now;
+@@ -850,6 +856,56 @@
+   const struct curltime *pnow;
  };
  
 +struct cpool_idle_expiry_ctx {
-+  struct curltime now;
++  const struct curltime *pnow;
 +  timediff_t max_idle_ms;
 +  timediff_t next_ms;
 +};
@@ -59,9 +51,10 @@
 +
 +  (void)cpool;
 +  (void)admin;
-+  if(CONN_INUSE(conn))
++  if(!cpool_conn_can_be_closed(conn))
 +    return 0;
-+  age_ms = curlx_ptimediff_ms(&expiry->now, &conn->lastused);
++  age_ms = curlx_ptimediff_ms(expiry->pnow, &conn->created) -
++           conn->lastused_ms;
 +  remaining_ms = expiry->max_idle_ms - age_ms + 1;
 +  if(remaining_ms < 0)
 +    remaining_ms = 0;
@@ -75,11 +68,14 @@
 +{
 +  struct cpool_idle_expiry_ctx expiry;
 +
++  /* The multi handle's timer serves the pool the multi handle owns. */
++  if(cpool->share)
++    return;
 +  if(!admin->set.conn_max_idle_ms) {
 +    Curl_expire_clear(admin, EXPIRE_CPOOL);
 +    return;
 +  }
-+  expiry.now = *Curl_pgrs_now(admin);
++  expiry.pnow = Curl_pgrs_now(admin);
 +  expiry.max_idle_ms = admin->set.conn_max_idle_ms;
 +  expiry.next_ms = -1;
 +  cpool_foreach(admin, cpool, &expiry, cpool_find_next_idle_expiry);
@@ -92,41 +88,96 @@
  static int cpool_reap_dead_cb(struct cpool *cpool,
                                struct Curl_easy *admin,
                                struct connectdata *conn, void *param)
-@@ -781,6 +841,7 @@
-       ;
-     cpool->last_cleanup = *Curl_pgrs_now(admin);
+@@ -887,6 +943,46 @@
+     cpool_foreach(admin, cpool, &reaper, cpool_reap_dead_cb);
+     cpool->last_cleanup = *pnow;
    }
++  cpool_schedule_idle_expiry_locked(cpool, Curl_get_admin(data));
++}
++
++static bool cpool_conn_too_old(struct Curl_easy *data,
++                               struct connectdata *conn,
++                               const struct curltime *pnow);
++
++static int cpool_reap_expired_cb(struct cpool *cpool,
++                                 struct Curl_easy *admin,
++                                 struct connectdata *conn, void *param)
++{
++  struct cpool_reaper_ctx *reaper = param;
++
++  if(cpool_conn_can_be_closed(conn) &&
++     cpool_conn_too_old(admin, conn, reaper->pnow)) {
++    reaper->reaped++;
++    cpool_conn_close(cpool, admin, conn, FALSE);
++  }
++  return 0; /* continue iteration */
++}
++
++/* Closes the connections whose deadline cpool_schedule_idle_expiry_locked()
++ * armed and arms the next one. Runs on every pass of the admin handle and
++ * reads no socket. */
++void Curl_cpool_prune_expired(struct cpool *cpool,
++                              struct Curl_easy *data)
++{
++  struct Curl_easy *admin;
++  struct cpool_reaper_ctx reaper;
++
++  if(!cpool)
++    return;
++
++  admin = Curl_get_admin(data);
++  CPOOL_LOCK(cpool, admin);
++  memset(&reaper, 0, sizeof(reaper));
++  reaper.pnow = Curl_pgrs_now(admin);
++  cpool_foreach(admin, cpool, &reaper, cpool_reap_expired_cb);
 +  cpool_schedule_idle_expiry_locked(cpool, admin);
-   CPOOL_UNLOCK(cpool, admin);
++  CPOOL_UNLOCK(cpool, admin);
  }
  
+ static int conn_upkeep(struct cpool *cpool,
 --- a/lib/multi.c
 +++ b/lib/multi.c
-@@ -2759,6 +2759,7 @@
+@@ -2746,6 +2746,7 @@
      Curl_async_thrdd_multi_process(multi);
  #endif
-     Curl_cshutdn_perform(&multi->cshutdn, sigpipe_ctx);
-+    Curl_cpool_prune_dead(&multi->cpool, data);
+     Curl_cshutdn_perform(&multi->cshutdn, multi->admin, sigpipe_ctx);
++    Curl_cpool_prune_expired(&multi->cpool, data);
      goto out;
    }
  
-@@ -3982,6 +3983,9 @@
+@@ -3980,6 +3981,9 @@
      case CURLMINFO_XFERS_ADDED:
        *pvalue = multi->xfers_total_ever;
        break;
 +    case CURLMINFO_CONNECTIONS:
-+      *pvalue = (curl_off_t)multi->cpool.num_conn;
++      *pvalue = (curl_off_t)Curl_uint32_tbl_count(&multi->cpool.conns);
 +      break;
      default:
        *pvalue = -1;
        mresult = CURLM_UNKNOWN_OPTION;
 --- a/lib/urldata.h
 +++ b/lib/urldata.h
-@@ -507,6 +507,7 @@
-   EXPIRE_FTP_ACCEPT,
+@@ -504,6 +504,7 @@
    EXPIRE_ALPN_EYEBALLS,
    EXPIRE_SHUTDOWN,
+   EXPIRE_SERVER_RESPONSE,
 +  EXPIRE_CPOOL,
    EXPIRE_LAST /* not an actual timer, used as a marker only */
  } expire_id;
  
+--- a/lib/conncache.h
++++ b/lib/conncache.h
+@@ -135,6 +135,13 @@
+                      void *userdata);
+ 
+ /**
++ * Closes the idle connections of the pool that are past their maximum idle
++ * time or lifetime and schedules the next idle deadline on the admin handle.
++ */
++void Curl_cpool_prune_expired(struct cpool *cpool,
++                              struct Curl_easy *data);
++
++/**
+  * Perform upkeep actions on connections in the transfer's pool.
+  */
+ CURLcode Curl_cpool_upkeep(struct Curl_easy *data);

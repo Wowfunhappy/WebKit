@@ -35,6 +35,15 @@ and complete audio/video tails at each loop boundary, with the application pausi
 pipeline while queue2 reports buffering.
 It uses the published GStreamer libraries and performs no network I/O.
 
+`hls-uri-source-transfers/run.sh` plays HLS through `uridecodebin3` with a file-backed source element in
+place of `webkitwebsrc`: with the application's `uri-mapper` every URI of a manifest loads through it;
+without one a `file:` manifest plays, an `http:` manifest's `file:` playlist is refused and a manifest of
+another scheme is invalid; a variant playlist without data is a download error; and a seek while a
+subtitle playlist loads, which then fails, leaves the other streams playing to the end; and a manifest
+that reaches the demuxer during its change from PAUSED to READY does not hold the change up. Arguments name
+the cases to run, and `WK_HLS_PLUGIN_PATH` puts a directory of plugins ahead of the published ones.
+It performs no network I/O.
+
 `glib-main-context/run.py` serves GLib's default context from the main run loop with WebCore's
 pump (`GLibMainContextAquaWebKit.cpp`) and checks timeouts, idle sources, run-loop fairness and
 the order of a descriptor source's dispatches and the RunLoop work they queue; see its README.

@@ -1,7 +1,7 @@
 # A flush-start sent while a pad's probes run reaches only the peer linked then. See patches/README.md.
 --- a/gst/gstpad.c
 +++ b/gst/gstpad.c
-@@ -5735,6 +5735,10 @@
+@@ -5737,6 +5737,10 @@
            && (GST_EVENT_IS_SERIALIZED (event))) {
          push_changed_sticky_events_before (pad, event);
        }
@@ -12,7 +12,7 @@
        break;
      }
    }
-@@ -5752,6 +5756,12 @@
+@@ -5754,6 +5758,12 @@
      push_changed_sticky_events_before (pad, event);
    }
  

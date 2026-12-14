@@ -161,12 +161,10 @@ static void remappedDefault(const char *path)
         CFRelease(os2);
     if (hmtx)
         CFRelease(hmtx);
-    // This synthetic avar2 table omits axis segment maps (axisCount=0).
-    // OTS 9.2 requires the count to match fvar and drops this representation,
-    // so public CoreText realization does not test the same remapped input.
-    // Retain the raw instancer assertions above and the real avar1/avar2 public
-    // checks; the synthetic public path is outside this merge's reduced scope.
-    puts("SKIP: synthetic remapped-origin CoreText integration: OTS 9.2 drops its zero-axis avar2 table; raw instancer checks retained");
+    // This synthetic avar2 table has no axis segment maps (axisCount=0). OTS requires
+    // avar's axis count to match fvar's (src/avar.cc) and drops the table, so the font
+    // CoreText realizes carries no remapping; the instancer checks above cover it.
+    puts("SKIP: synthetic remapped-origin CoreText integration: OTS drops a zero-axis avar2 table");
     CFRelease(instance);
     CFRelease(source);
 }

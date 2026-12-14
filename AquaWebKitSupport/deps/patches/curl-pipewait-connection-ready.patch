@@ -8,7 +8,7 @@
 
 --- a/lib/multi.c
 +++ b/lib/multi.c
-@@ -2532,9 +2532,8 @@
+@@ -2519,9 +2519,8 @@
    if(!Curl_xfer_recv_is_paused(data)) {
      *result = Curl_conn_connect(data, FIRSTSOCKET, FALSE, &connected);
      if(connected && !*result) {

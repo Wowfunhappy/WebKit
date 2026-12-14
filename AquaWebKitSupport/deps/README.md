@@ -4,22 +4,22 @@ Libraries WebKit links that the 10.9 system doesn't provide. **`build_deps.sh`**
 them all from source with the in-tree toolchain into **`build/`** (`build/lib` +
 `build/include` + `build/bin`):
 
-- `lib/libicucore.78.dylib`, WebKit's ICU: Apple's ICU fork (ICU-76142.5.1.200, ICU 78.1) with tz 2026e;
+- `lib/libicucore.78.dylib`, WebKit's ICU: Apple's ICU fork (ICU-76142.5.1.200, ICU 78.1) with tz 2026f;
 - the static libraries WebKit links directly — libgcrypt/libgpg-error/libtasn1,
   brotli, woff2, and the image codecs. This build decodes every image format in WebCore rather
-  than in 10.9's ImageIO, so libjpeg-turbo 3.1.2, libpng 1.6.43, libwebp 1.3.2, libtiff 4.7.0,
-  libavif 1.3.0 (on the dav1d below), libheif 1.23.5 (on the FFmpeg below) and libjxl 0.12.0's
-  decoder (on highway 1.4.0) are on the path every page's images take, with lcms2 2.16
+  than in 10.9's ImageIO, so libjpeg-turbo 3.2.1, libpng 1.6.59, libwebp 1.6.0, libtiff 4.7.2,
+  libavif 1.4.2 (on the dav1d below), libheif 1.23.7 (on the FFmpeg below) and libjxl 0.13.0's
+  decoder (on highway 1.4.0) are on the path every page's images take, with lcms2 2.20
   transforming the ones that carry an ICC profile;
 - Apple's libxml2 39.10 and libxslt 21.13, macOS 26.5's libxml2 2.9.13 and libxslt 1.1.35
   (`lib/libxml2.2.dylib`, `lib/libxslt.1.dylib`, `include/libxml2`, `include/libxslt`), which WebCore
   links in place of the crash-prone 10.9 system libxml2 2.9.0;
-- SQLite 3.53.4 (`lib/libsqlite3.dylib`, `include/sqlite3.h`), which supplies WebCore's
+- SQLite 3.55.0 (`lib/libsqlite3.dylib`, `include/sqlite3.h`), which supplies WebCore's
   automatic WAL truncation and 64-bit blob bindings;
-- the complete GStreamer 1.28.7 runtime — glib 2.90.1, gstreamer core/base/good/bad, gst-rtsp-server and the x264 plugin from ugly,
-  FFmpeg + gst-libav, libvpx, dav1d, FDK AAC 2.0.3 (the AAC and xHE-AAC decoder, under
+- the complete GStreamer 1.28.10 runtime — glib 2.90.2, gstreamer core/base/good/bad, gst-rtsp-server and the x264 plugin from ugly,
+  FFmpeg + gst-libav, libvpx, dav1d, FDK AAC 3.0.0 (the AAC and xHE-AAC decoder, under
   fdkaacdec), x264 (H.264 encoding), OpenSSL (HLS AES-128 keys),
-  gst-plugins-rs 0.15.2 closed-caption parsers/converters —
+  gst-plugins-rs 0.15.4+fixup closed-caption parsers/converters —
   plus `bin/gst-inspect-1.0` and `bin/gst-launch-1.0` for on-box debugging;
 - `include/readability`, Mozilla's Readability 0.6.0 (the npm release) and Firefox's
   `Readerable.js` (pinned to a commit of Mozilla's Firefox repository), JavaScript that WebKit

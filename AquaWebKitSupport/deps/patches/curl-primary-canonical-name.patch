@@ -12,7 +12,7 @@
  /* CURLINFO_RESPONSE_CODE is the new name for the option previously known as
 --- a/lib/vdns/asyn-thrdd.c
 +++ b/lib/vdns/asyn-thrdd.c
-@@ -398,6 +398,8 @@
+@@ -407,6 +407,8 @@
    hints.ai_flags = AI_ADDRCONFIG;
  #endif
  
@@ -33,14 +33,14 @@
      infof(data, "getaddrinfo(3) failed for %s:%d", hostname, port);
 --- a/lib/urldata.h
 +++ b/lib/urldata.h
-@@ -407,6 +407,7 @@
+@@ -402,6 +402,7 @@
                        time was unretrievable. */
    curl_off_t request_size; /* the amount of bytes sent in the request(s) */
    curl_off_t numconnects; /* how many new connections libcurl created */
 +  char *primary_canonical_name; /* canonical name of the connected origin */
    char *contenttype; /* the content type of the object */
    char *wouldredirect; /* URL this would have been redirected to if asked to */
-   curl_off_t retry_after; /* info from Retry-After: header */
+   char *effective_url; /* when needed */
 --- a/lib/getinfo.c
 +++ b/lib/getinfo.c
 @@ -61,6 +61,7 @@
@@ -50,8 +50,8 @@
 +  curlx_safefree(info->primary_canonical_name);
    curlx_safefree(info->contenttype);
    curlx_safefree(info->wouldredirect);
- 
-@@ -138,6 +139,9 @@
+   curlx_safefree(info->effective_url);
+@@ -175,6 +176,9 @@
      /* Return the referrer header for this request, or NULL if unset */
      *param_charp = Curl_bufref_ptr(&data->state.referer);
      break;
@@ -63,14 +63,14 @@
      *param_charp = data->info.primary.remote_ip;
 --- a/lib/url.c
 +++ b/lib/url.c
-@@ -265,6 +265,7 @@
+@@ -268,6 +268,7 @@
    Curl_http_auth_cleanup_digest(data);
  #endif
    curlx_safefree(data->state.most_recent_ftp_entrypath);
 +  curlx_safefree(data->info.primary_canonical_name);
    curlx_safefree(data->info.contenttype);
    curlx_safefree(data->info.wouldredirect);
- 
+   curlx_safefree(data->info.effective_url);
 --- a/lib/cf-socket.c
 +++ b/lib/cf-socket.c
 @@ -66,6 +66,7 @@
@@ -81,7 +81,7 @@
  #include "connect.h"
  #include "curl_addrinfo.h"
  #include "select.h"
-@@ -967,6 +968,7 @@
+@@ -1014,6 +1015,7 @@
  
  struct cf_socket_ctx {
    struct Curl_peer *peer;
@@ -89,7 +89,7 @@
    struct Curl_sockaddr_ex addr;      /* address to connect to */
    curl_socket_t sock;                /* current attempt socket */
    struct ip_quadruple ip;            /* The IP quadruple 2x(addr+port) */
-@@ -994,6 +996,7 @@
+@@ -1041,6 +1043,7 @@
  };
  
  static CURLcode cf_socket_ctx_init(struct cf_socket_ctx *ctx,
@@ -97,11 +97,10 @@
                                     struct Curl_peer *peer,
                                     struct Curl_sockaddr_ex *addr,
                                     uint8_t transport)
-@@ -1003,6 +1006,20 @@
-   ctx->sock = CURL_SOCKET_BAD;
+@@ -1051,6 +1054,20 @@
    ctx->transport = transport;
    ctx->addr = *addr;
-+
+ 
 +  if(!peer->unix_socket) {
 +    const struct Curl_addrinfo *ai;
 +    ai = Curl_conn_dns_get_ai(data, peer, FIRSTSOCKET, AF_INET, 0);
@@ -115,10 +114,11 @@
 +        return CURLE_OUT_OF_MEMORY;
 +    }
 +  }
- 
++
  #ifdef DEBUGBUILD
    {
-@@ -1040,6 +1057,7 @@
+     const char *p = getenv("CURL_DBG_SOCK_WBLOCK");
+@@ -1087,6 +1104,7 @@
  {
    if(ctx) {
      Curl_peer_unlink(&ctx->peer);
@@ -126,17 +126,16 @@
      curlx_free(ctx);
    }
  }
-@@ -1688,14 +1706,24 @@
+@@ -1741,14 +1759,24 @@
    return result;
  }
  
 -static void cf_socket_update_data(struct Curl_cfilter *cf,
 -                                  struct Curl_easy *data)
--{
--  /* Update the IP info held in the transfer, if we have that. */
 +static CURLcode cf_socket_update_data(struct Curl_cfilter *cf,
 +                                      struct Curl_easy *data)
-+{
+ {
+-  /* Update the IP info held in the transfer, if we have that. */
    if(cf->connected && (cf->sockindex == FIRSTSOCKET)) {
      struct cf_socket_ctx *ctx = cf->ctx;
 +    char *canonical_name = NULL;
@@ -155,7 +154,7 @@
  }
  
  static void cf_socket_active(struct Curl_cfilter *cf, struct Curl_easy *data)
-@@ -1723,11 +1751,9 @@
+@@ -1776,11 +1804,9 @@
    switch(event) {
    case CF_CTRL_CONN_INFO_UPDATE:
      cf_socket_active(cf, data);
@@ -169,7 +168,7 @@
    case CF_CTRL_FORGET_SOCKET:
      ctx->sock = CURL_SOCKET_BAD;
      break;
-@@ -1891,7 +1917,7 @@
+@@ -1944,7 +1970,7 @@
      goto out;
    }
  
@@ -178,7 +177,7 @@
    if(result)
      goto out;
  
-@@ -2102,7 +2128,7 @@
+@@ -2155,7 +2181,7 @@
      goto out;
    }
  
@@ -187,7 +186,7 @@
    if(result)
      goto out;
  
-@@ -2162,7 +2188,7 @@
+@@ -2215,7 +2241,7 @@
      goto out;
    }
  

@@ -33,7 +33,7 @@
 # Applied by build_deps with patch -p1.
 --- a/sys/applemedia/vtenc.c
 +++ b/sys/applemedia/vtenc.c
-@@ -2570,10 +2570,106 @@
+@@ -2571,10 +2571,106 @@
  }
  #endif
  

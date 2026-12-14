@@ -3,7 +3,7 @@
 # those caps, and each relink then restarts the pad's sticky events without end.
 --- a/gst/playback/gstdecodebin3.c
 +++ b/gst/playback/gstdecodebin3.c
-@@ -3777,6 +3777,11 @@
+@@ -3783,6 +3783,11 @@
  {
    GstPad *gpad = GST_PAD_CAST (user_data);
  

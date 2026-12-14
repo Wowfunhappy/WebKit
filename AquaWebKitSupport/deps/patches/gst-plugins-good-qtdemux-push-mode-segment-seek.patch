@@ -25,7 +25,7 @@
    /* BYTE seek event */
    event = gst_event_new_seek (rate, GST_FORMAT_BYTES, flags, cur_type, byte_cur,
        stop_type, stop);
-@@ -2380,6 +2392,11 @@
+@@ -2381,6 +2393,11 @@
        }
        break;
      }
@@ -37,7 +37,7 @@
      case GST_EVENT_EOS:
        /* If we are in push mode, and get an EOS before we've seen any streams,
         * then error out - we have nowhere to send the EOS */
-@@ -2400,6 +2417,32 @@
+@@ -2401,6 +2418,32 @@
            if (gst_qtdemux_process_adapter (demux, TRUE) != GST_FLOW_OK) {
              res = FALSE;
            }
@@ -70,7 +70,7 @@
          }
        }
        break;
-@@ -8895,7 +8938,12 @@
+@@ -8998,7 +9041,12 @@
  eos:
    {
      GST_DEBUG_OBJECT (demux, "no next entry, EOS");

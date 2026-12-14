@@ -25,7 +25,7 @@
    ffmpegdec->context->draw_horiz_band = NULL;
  
    /* reset coded_width/_height to prevent it being reused from last time when
-@@ -898,6 +902,14 @@
+@@ -901,6 +905,14 @@
    gst_ffmpegviddec_video_frame_free (frame->ffmpegdec, frame);
  }
  
@@ -40,7 +40,7 @@
  /* This function prepares the pool configuration for direct rendering. To use
   * this method, the codec should support direct rendering and the pool should
   * support video meta and video alignment */
-@@ -1058,6 +1070,35 @@
+@@ -1061,6 +1073,35 @@
  }
  #endif
  
@@ -76,7 +76,7 @@
  /* The ffmpeg documentation for get_buffer2() states:
   * "Some decoders do not support linesizes changing between frames."
   * For some well known decoders we know that they can. */
-@@ -1203,8 +1244,38 @@
+@@ -1209,8 +1250,38 @@
       */
      create_buffer_flags = AV_BUFFER_FLAG_READONLY;
    }
@@ -119,7 +119,7 @@
  
 --- a/ext/libav/gstavcodecmap.c
 +++ b/ext/libav/gstavcodecmap.c
-@@ -3483,6 +3483,12 @@
+@@ -3531,6 +3531,12 @@
    {GST_VIDEO_FORMAT_A422_10BE, AV_PIX_FMT_YUVA422P10BE},
    {GST_VIDEO_FORMAT_A444_10LE, AV_PIX_FMT_YUVA444P10LE},
    {GST_VIDEO_FORMAT_A444_10BE, AV_PIX_FMT_YUVA444P10BE},

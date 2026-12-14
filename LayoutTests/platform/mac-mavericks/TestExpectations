@@ -1929,3 +1929,7 @@ http/tests/xmlhttprequest/onabort-response-getters.html [ Skip ]
 
 # Transparent VP9 plays through the GStreamer presenter, which hands the display layer premultiplied 32ARGB.
 media/video-with-alpha.html [ Pass ]
+
+# Order-dependent: passes alone and in the suite's own order; after a run that holds only some of
+# fast/media's tests, the inverted-colors UA rules read filter: none.
+fast/media/mq-inverted-colors-ua-styles.html [ Skip ]

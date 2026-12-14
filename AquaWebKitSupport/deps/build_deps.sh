@@ -7,47 +7,47 @@
 #   libgpg-error, libgcrypt, libtasn1   -> WebCore USE(GCRYPT) WebCrypto
 #   brotli (common/dec/enc)             -> WOFF2 + Brotli Content-Encoding
 #   woff2 (decoder)                     -> WOFF2 web font decompression
-#   OTS 9.2.0 (static)                  -> the parser behind the CoreText polyfill's memory-safe font
+#   OTS 9.3.0 (static)                  -> the parser behind the CoreText polyfill's memory-safe font
 #                                          parser, which every @font-face payload goes through. CoreText
 #                                          then opens a font OTS re-serialised from its own bounds-checked
 #                                          table structures, rather than the bytes as they arrived. The
 #                                          colour and AAT tables OTS models no parser for pass through
 #                                          it to the CoreText polyfill's own validators.
-#   libwebp 1.3.2 (static)              -> WebCore's WEBPImageDecoder. This build decodes every
+#   libwebp 1.6.0 (static)              -> WebCore's WEBPImageDecoder. This build decodes every
 #                                          image format in WebCore rather than in 10.9's ImageIO,
 #                                          so each of the image libraries below is on the path
 #                                          every page's images take.
-#   libpng 1.6.43 (static)              -> WebCore's PNGImageDecoder
-#   libjpeg-turbo 3.1.2 (static)        -> WebCore's JPEGImageDecoder
-#   lcms2 2.16 (static)                 -> ICC conversion for the scalable image decoders
+#   libpng 1.6.59 (static)              -> WebCore's PNGImageDecoder
+#   libjpeg-turbo 3.2.1 (static)        -> WebCore's JPEGImageDecoder
+#   lcms2 2.20 (static)                 -> ICC conversion for the scalable image decoders
 #   libtiff 4.7.2 (static, on libjpeg)  -> this port's TIFFImageDecoder
-#   libavif 1.3.0 (static, on dav1d)    -> WebCore's AVIFImageDecoder (10.9's ImageIO
+#   libavif 1.4.2 (static, on dav1d)    -> WebCore's AVIFImageDecoder (10.9's ImageIO
 #                                          predates AVIF)
-#   libjxl 0.12.0 (static decoder, on   -> WebCore's JPEGXLImageDecoder (10.9's ImageIO
+#   libjxl 0.13.0 (static decoder, on   -> WebCore's JPEGXLImageDecoder (10.9's ImageIO
 #     highway 1.4.0)                       predates JPEG XL)
-#   libheif 1.23.5 (static, on FFmpeg)  -> this port's HEIFImageDecoder: HEIC/HEIF stills, their
+#   libheif 1.23.7 (static, on FFmpeg)  -> this port's HEIFImageDecoder: HEIC/HEIF stills, their
 #                                          HEVC decoded by FFmpeg's hevc decoder
 #   Apple libxml2 39.10 (shared)        -> WebCore XML/SVG parsing: macOS 26.5's libxml2 2.9.13, in
 #                                          place of 10.9's crash-prone system libxml2 2.9.0
 #   Apple libxslt 21.13 (shared)        -> WebCore XSLT: macOS 26.5's libxslt 1.1.35, built against the
 #                                          libxml2 above so one process never holds two libxml2 images
-#   SQLite 3.53.4 (shared)              -> WebCore databases and WAL checkpoint/truncation
+#   SQLite 3.55.0 (shared)              -> WebCore databases and WAL checkpoint/truncation
 #   BoringSSL (in-tree, shared)        -> curl TLS, WebCore SSL APIs and HLS AES-128 keys
-#   libpsl 0.21.5 (shared, ICU)        -> public-suffix rejection in curl's cookie store
+#   libpsl 0.23.3 (shared, ICU)        -> public-suffix rejection in curl's cookie store
 #   zlib 1.4 (shared)                   -> every zlib caller in WebKit and the media runtime, in place
 #                                          of 10.9's zlib 1.2.5
 #   bzip2 1.0.8 (shared)                -> matroskademux's bzlib track decompression, in place of
 #                                          10.9's bzip2 1.0.6
-#   zstd 1.5.7 (shared)                 -> the zstd content encoding curl decodes
+#   zstd 1.6.0 (shared)                 -> the zstd content encoding curl decodes
 #   wk_pdf on hayro 0.9.0 (shared)      -> PDFDocumentImage's PDF parser and drawing (this port's
 #                                          crate, source/WebCore/platform/graphics/hayro)
 #   LLVM runtimes 22.1.1 (shared)       -> the deployed libc++ and libc++abi every C++ image binds
-#   nghttp2 1.70.0 + libcurl 8.22.0     -> HTTP/2 networking, on that shared BoringSSL
-#   Apache httpd 2.4.68                -> layout-test HTTP/HTTPS, with the toolchain's OpenSSL
+#   nghttp2 1.71.0 + libcurl 8.23.0     -> HTTP/2 networking, on that shared BoringSSL
+#   Apache httpd 2.4.72                -> layout-test HTTP/HTTPS, with the toolchain's OpenSSL
 #   GLib + GStreamer (GLIB_VER/GST_VER)  -> the media runtime (core, plugins-base/
-#     (+ codecs)                           good/bad, gst-libav on FFmpeg 8.1.3 with
+#     (+ codecs)                           good/bad, gst-libav on FFmpeg 9.1 with
 #                                          dav1d AV1 decode, libvpx VP8/VP9, FDK AAC
-#                                          2.0.3 (static) under fdkaacdec) that
+#                                          3.0.0 (static) under fdkaacdec) that
 #                                          MediaPlayerPrivateGStreamer drives; built
 #                                          shared with @rpath install names
 #
@@ -108,8 +108,8 @@ SDK="${AQUAWEBKIT_SDK:-$(dirname "$REPO")/MacOSX26.1.sdk}"
 
 # The media-runtime versions. AquaWebKitSupport/cmake/OptionsMacGStreamer.cmake states the same
 # numbers to WebKit's build as GSTREAMER_VERSION/GLIB_VERSION.
-GST_VER=1.28.7
-GLIB_VER=2.90.1
+GST_VER=1.28.10
+GLIB_VER=2.90.2
 
 # The Objective-C classes GLib and GStreamer define. The runtime's class namespace is process-wide,
 # and an application hosting WebKit can load its own copy of these libraries, so this runtime's
@@ -494,7 +494,7 @@ echo "==== Apple ICU 76142.5.1.200 ===="
 # macOS replaces the time zone resources at run time with its current tz release; here that
 # release, as ICU's tz update publishes it, is compiled into the data.
 u=https://github.com/apple-oss-distributions/ICU/archive/refs/tags/ICU-76142.5.1.200.tar.gz
-TZ_UPDATE=https://raw.githubusercontent.com/unicode-org/icu-data/bae5ca647fa41703393dbf00240ec1b807a9c353/tzdata/icunew/2026e/44
+TZ_UPDATE=https://raw.githubusercontent.com/unicode-org/icu-data/6eac2f4d349d9f4a0825103bb41845d8e5ab7add/tzdata/icunew/2026f/44
 if ! built icu install/lib/libicuuc.a; then
     d=$(get "$u" icu) || exit 1
     for f in zoneinfo64 timezoneTypes metaZones windowsZones; do
@@ -518,7 +518,7 @@ if ! built icu install/lib/libicuuc.a; then
 fi
 
 echo "==== libgpg-error ===="
-u=https://gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-1.51.tar.bz2
+u=https://gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-1.62.tar.bz2
 if ! built gpgerror install/lib/libgpg-error.a; then
     d=$(get "$u" gpgerror)
     ( cd "$d" && ./configure CC="$CC_VANILLA" --prefix="$STAGE" --disable-shared \
@@ -528,7 +528,7 @@ if ! built gpgerror install/lib/libgpg-error.a; then
 fi
 
 echo "==== libgcrypt ===="
-u=https://gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-1.11.0.tar.bz2
+u=https://gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-1.12.5.tar.bz2
 # ac_cv_sys_symbol_underscore=yes: Mach-O prefixes every C symbol with an underscore, and
 # mpi/sysdep.h's C_SYMBOL_NAME() adds it only when this is yes -- which is what makes the amd64 MPI
 # assembly define the names the C code calls. libgcrypt's probe cannot reach that answer here:
@@ -547,7 +547,7 @@ if ! built gcrypt install/lib/libgcrypt.a; then
 fi
 
 echo "==== libtasn1 ===="
-u=https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.20.0.tar.gz
+u=https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz
 if ! built tasn1 install/lib/libtasn1.a; then
     d=$(get "$u" tasn1)
     ( cd "$d" && ./configure CC="$CC_VANILLA" --prefix="$STAGE" --disable-shared \
@@ -557,7 +557,7 @@ if ! built tasn1 install/lib/libtasn1.a; then
 fi
 
 echo "==== brotli ===="
-u=https://github.com/google/brotli/archive/refs/tags/v1.1.0.tar.gz
+u=https://github.com/google/brotli/archive/refs/tags/v1.2.1.tar.gz
 if ! built brotli install/lib/libbrotlidec.a; then
     d=$(get "$u" brotli)
     ( cd "$d" && mkdir -p out && cd out \
@@ -572,7 +572,7 @@ if ! built brotli install/lib/libbrotlidec.a; then
 fi
 
 echo "==== woff2 (decoder) ===="
-u=https://github.com/google/woff2/archive/refs/tags/v1.0.2.tar.gz
+u=https://github.com/google/woff2/archive/refs/tags/v1.0.3.tar.gz
 if ! built woff2 install/lib/libwoff2dec.a; then
     d=$(get "$u" woff2)
     ( cd "$d" && \
@@ -588,7 +588,7 @@ if ! built woff2 install/lib/libwoff2dec.a; then
     finished woff2 "$d"
 fi
 
-echo "==== OTS 9.2.0 (OpenType Sanitiser) ===="
+echo "==== OTS 9.3.0 (OpenType Sanitiser) ===="
 # The parser standing between remote font bytes and CoreText. OTS parses a sfnt into its own
 # bounds-checked table structures and writes a fresh font back out, so every table directory entry,
 # offset and length CoreText reads is one OTS computed rather than one the font supplied.
@@ -597,7 +597,7 @@ echo "==== OTS 9.2.0 (OpenType Sanitiser) ===="
 # confined to WebKit and nothing else in the process binds to it.
 # Its WOFF 1.0 zlib calls bind at the WebKit link to the zlib built below; the woff2/brotli above cover
 # the other WOFF paths in ots.cc.
-u=https://github.com/khaledhosny/ots/releases/download/v9.2.0/ots-9.2.0.tar.xz
+u=https://github.com/khaledhosny/ots/releases/download/v9.3.0/ots-9.3.0.tar.xz
 if ! built ots install/lib/libots.a; then
     d=$(get "$u" ots)
     ( cd "$d" \
@@ -612,13 +612,13 @@ if ! built ots install/lib/libots.a; then
     finished ots "$d"
 fi
 
-echo "==== libwebp 1.3.2 ===="
+echo "==== libwebp 1.6.0 ===="
 # WebCore's own WEBPImageDecoder (USE_WEBP): 10.9's ImageIO cannot decode WebP, and the
 # format is now ubiquitous. Only the decode side is used -- libwebp.a (decoder + the
 # encoder objects that come with it), libwebpdemux.a for animated WebP, and libsharpyuv.a,
 # which libwebp.a references. The command-line tools are off: they want libpng/libjpeg/
 # giflib, none of which this build has or WebKit needs.
-u=https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.3.2.tar.gz
+u=https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz
 if ! built libwebp install/lib/libwebp.a; then
     d=$(get "$u" libwebp)
     ( cd "$d" && mkdir -p out && cd out \
@@ -635,12 +635,12 @@ if ! built libwebp install/lib/libwebp.a; then
     finished libwebp "$d"
 fi
 
-echo "==== libpng 1.6.43 ===="
+echo "==== libpng 1.6.59 ===="
 # WebCore's own PNGImageDecoder (USE_PNG), which ScalableImageDecoder::create routes files
 # carrying acTL to: 10.9's ImageIO reports an animated PNG as a single frame, so APNGs render
 # static. Decode only, static, beside libwebp; its zlib calls bind at the WebKit link to the zlib built
 # below. The command-line tools and the test programs are off.
-u=https://download.sourceforge.net/libpng/libpng-1.6.43.tar.xz
+u=https://download.sourceforge.net/libpng/libpng-1.6.59.tar.xz
 if ! built libpng install/lib/libpng16.a; then
     d=$(get "$u" libpng)
     ( cd "$d" && mkdir -p out && cd out \
@@ -656,12 +656,12 @@ if ! built libpng install/lib/libpng16.a; then
     finished libpng "$d"
 fi
 
-echo "==== libjpeg-turbo 3.1.2 ===="
+echo "==== libjpeg-turbo 3.2.1 ===="
 # WebCore's own JPEGImageDecoder. Every JPEG the engine draws decodes here, so the SIMD
 # paths are required rather than optional -- REQUIRE_SIMD makes a missing nasm a configure failure
 # instead of a silent fall back to the C scalar decoder. The TurboJPEG wrapper API and the Java
 # bindings have no caller in WebKit.
-u=https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2/libjpeg-turbo-3.1.2.tar.gz
+u=https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.1/libjpeg-turbo-3.2.1.tar.gz
 if ! built libjpeg install/lib/libjpeg.a; then
     d=$(get "$u" libjpeg)
     ( cd "$d" && mkdir -p out && cd out \
@@ -678,13 +678,13 @@ if ! built libjpeg install/lib/libjpeg.a; then
     finished libjpeg "$d"
 fi
 
-echo "==== lcms2 2.16 ===="
+echo "==== lcms2 2.20 ===="
 # Little-CMS, the ICC engine WebCore's JPEG and PNG decoders transform profiled images with
 # (USE_LCMS). ImageBackingStore tags every decoded frame sRGB, so an image carrying its own profile
 # shows in its own colours only if the decoder converts the pixels first, and this is what converts
 # them. Built straight out of src/ like woff2: thirty translation units and no configure-time choice
 # this build would make differently.
-u=https://github.com/mm2/Little-CMS/releases/download/lcms2.16/lcms2-2.16.tar.gz
+u=https://github.com/mm2/Little-CMS/releases/download/lcms2.20/lcms2-2.20.tar.gz
 if ! built lcms2 install/lib/liblcms2.a; then
     d=$(get "$u" lcms2)
     ( cd "$d" \
@@ -730,7 +730,7 @@ TOOLS="$SCRATCH/tools"
 MESON="$MESONENV/bin/meson"
 # The venv carries the pin it was built from, so changing it builds a new one -- and reaches every
 # meson package's recipe key, whose setup step is the pinned meson's.
-MESON_PIN="meson==1.5.2 packaging"
+MESON_PIN="meson==1.12.1 packaging"
 if [ ! -x "$MESON" ] || [ "$(cat "$MESONENV/.pin" 2>/dev/null)" != "$MESON_PIN" ]; then
     rm -rf "$MESONENV"
     /usr/local/bin/python3 -m venv "$MESONENV"
@@ -742,7 +742,7 @@ export PKG_CONFIG="$TOOLS/bin/pkg-config"
 export PKG_CONFIG_PATH="$STAGE/lib/pkgconfig"
 
 echo "==== pkgconf ===="
-u=https://distfiles.ariadne.space/pkgconf/pkgconf-2.3.0.tar.xz
+u=https://distfiles.ariadne.space/pkgconf/pkgconf-3.0.11.tar.xz
 if ! built pkgconf tools/bin/pkgconf; then
     d=$(get "$u" pkgconf)
     ( cd "$d" && ./configure -q --prefix="$TOOLS" \
@@ -1035,10 +1035,10 @@ Libs: -L\${libdir} -lssl -lcrypto
 Cflags: -I\${includedir}
 EOF
 
-echo "==== nghttp2 1.70.0 ===="
+echo "==== nghttp2 1.71.0 ===="
 # HTTP/2 framing for libcurl. The library-only build needs none of nghttp2's servers,
 # command-line clients, TLS backends or documentation generators.
-d=$(get https://github.com/nghttp2/nghttp2/releases/download/v1.70.0/nghttp2-1.70.0.tar.gz nghttp2) || exit 1
+d=$(get https://github.com/nghttp2/nghttp2/releases/download/v1.71.0/nghttp2-1.71.0.tar.gz nghttp2) || exit 1
 if prepare "$d"; then
     ( cd "$d" && "$CMAKE" -S . -B out -G Ninja -DCMAKE_MAKE_PROGRAM="$NINJA" \
         -DCMAKE_BUILD_TYPE=Release -DENABLE_LIB_ONLY=ON -DBUILD_SHARED_LIBS=ON \
@@ -1068,11 +1068,11 @@ ICU_DYLIB="$STAGE/lib/libicucore.78.dylib"
 link_record "$ICU_DYLIB" "$STAGE/lib/libicuuc.a" "$STAGE/lib/libicui18n.a" "$STAGE/lib/libicudata.a" || exit 1
 if cmp -s "$ICU_DYLIB.next" "$ICU_DYLIB"; then rm -f "$ICU_DYLIB.next"; else mv -f "$ICU_DYLIB.next" "$ICU_DYLIB" || exit 1; fi
 
-echo "==== libpsl 0.21.5 ===="
+echo "==== libpsl 0.23.3 ===="
 # curl's cookie store rejects public-suffix domains using the bundled PSL. ICU supplies
 # Unicode/IDNA conversion; NLS is unused. U_DISABLE_RENAMING matches the unversioned exports of
 # this tree's ICU build.
-d=$(get https://github.com/rockdaboot/libpsl/releases/download/0.21.5/libpsl-0.21.5.tar.gz libpsl) || exit 1
+d=$(get https://github.com/rockdaboot/libpsl/releases/download/0.23.3/libpsl-0.23.3.tar.gz libpsl) || exit 1
 if prepare "$d"; then
     ( cd "$d" && CC="$CC_VANILLA" CXX="$CXX_VANILLA" \
         LIBICU_CFLAGS="-I$STAGE/include -DU_DISABLE_RENAMING=1" LIBICU_LIBS="-L$STAGE/lib -licucore.78" \
@@ -1122,12 +1122,12 @@ if cmp -s "$BZIP2_DYLIB.next" "$BZIP2_DYLIB"; then rm -f "$BZIP2_DYLIB.next"; el
 ln -sf libbz2.1.0.dylib "$STAGE/lib/libbz2.dylib" || exit 1
 cp -p "$d/bzlib.h" "$STAGE/include/" || exit 1
 
-echo "==== zstd 1.5.7 ===="
+echo "==== zstd 1.6.0 ===="
 # Zstandard is one of the content encodings a modern browser accepts; curl advertises it and the
 # Cocoa curl transfer decodes it.
 # The library-only build needs neither the command-line tools nor its worker threads,
 # which serve compression this build never performs.
-d=$(get https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz zstd) || exit 1
+d=$(get https://github.com/facebook/zstd/releases/download/v1.6.0/zstd-1.6.0.tar.gz zstd) || exit 1
 if prepare "$d"; then
     ( cd "$d" && "$CMAKE" -S build/cmake -B out -G Ninja -DCMAKE_MAKE_PROGRAM="$NINJA" \
         -DCMAKE_BUILD_TYPE=Release -DZSTD_BUILD_SHARED=ON -DZSTD_BUILD_STATIC=OFF \
@@ -1144,7 +1144,7 @@ if prepare "$d"; then
 fi
 ( cd "$d" && "$NINJA" -C out -j2 && "$NINJA" -C out install ) || exit 1
 
-echo "==== libcurl 8.22.0 ===="
+echo "==== libcurl 8.23.0 ===="
 # BoringSSL supplies both the conventional headers and shared -lssl/-lcrypto in STAGE.
 # No built-in CA file/path: callers supply CAINFO or the native-trust SSL_CTX callback.
 # The CLI accepts --cacert for verification on this host. Optional backends are explicit
@@ -1161,7 +1161,7 @@ echo "==== libcurl 8.22.0 ===="
 # Each network partition keeps its TLS sessions in a curl share sized for the peers one partition's pages
 # reach: up to about 160 for a news front page with its ad exchanges. WebCore's CocoaCurlConnectionPool
 # retains four such caches, 1024 peers in all, the size of Chromium's client session cache.
-d=$(get https://curl.se/download/curl-8.22.0.tar.gz curl) || exit 1
+d=$(get https://curl.se/download/curl-8.23.0.tar.gz curl) || exit 1
 if prepare "$d"; then
     ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/curl-reusable-preconnect.patch" \
         && patch -p1 < "$HERE/patches/curl-reusable-preconnect.patch" ) || exit 1
@@ -1195,7 +1195,7 @@ if prepare "$d"; then
         LIBS="-lc++ -lc++abi -framework Heimdal" ./configure --prefix="$STAGE" --bindir="$STAGE/libexec" \
         --enable-shared --disable-static \
         --with-openssl="$STAGE" --with-nghttp2="$STAGE" --with-zlib="$STAGE" \
-        --with-libpsl="$STAGE" --without-libssh2 --without-libssh --without-librtmp \
+        --with-libpsl="$STAGE" --without-libssh2 --without-libssh \
         --without-libidn2 --without-apple-idn --with-brotli="$STAGE" --with-zstd="$STAGE" \
         --without-ngtcp2 --without-nghttp3 --without-quiche --enable-gssapi-apple --enable-ntlm \
         --without-ca-bundle --without-ca-path --disable-ldap --disable-ldaps \
@@ -1236,7 +1236,7 @@ fi
   && "$MESON" install -C b ) || exit 1
 
 echo "==== orc / ogg / vorbis / mpg123 / opus / flac ===="
-d=$(get https://gstreamer.freedesktop.org/src/orc/orc-0.4.41.tar.xz orc) || exit 1
+d=$(get https://gstreamer.freedesktop.org/src/orc/orc-0.4.44.tar.xz orc) || exit 1
 if prepare "$d"; then
     ( cd "$d" && "$MESON" setup b --prefix="$STAGE" -Dbuildtype=release -Dtests=disabled \
         -Dexamples=disabled ) || exit 1
@@ -1244,7 +1244,7 @@ if prepare "$d"; then
 fi
 ( cd "$d" && "$MESON" compile -C b -j 2 \
   && "$MESON" install -C b ) || exit 1
-d=$(get https://downloads.xiph.org/releases/ogg/libogg-1.3.5.tar.gz ogg) || exit 1
+d=$(get https://downloads.xiph.org/releases/ogg/libogg-1.3.6.tar.gz ogg) || exit 1
 if prepare "$d"; then
     ( cd "$d" && ./configure -q --prefix="$STAGE" --disable-static ) || exit 1
     prepared "$d"
@@ -1260,7 +1260,7 @@ fi
 # the decoder asks for one; mpg123audiodec demands parsed=true, which puts mpegaudioparse in the chain
 # to read the Xing/LAME gapless header, so an mp3 decodes without its encoder delay and padding
 # (half-a-second-48000.mp3: 24000 frames).
-d=$(get https://www.mpg123.de/download/mpg123-1.32.10.tar.bz2 mpg123) || exit 1
+d=$(get https://www.mpg123.de/download/mpg123-1.34.1.tar.bz2 mpg123) || exit 1
 if prepare "$d"; then
     # libgstmpg123 links libmpg123 alone, so that is the only component built.
     ( cd "$d" && ./configure -q --prefix="$STAGE" --disable-static --enable-shared \
@@ -1268,14 +1268,14 @@ if prepare "$d"; then
     prepared "$d"
 fi
 ( cd "$d" && make -s -j2 && make -s install ) || exit 1
-d=$(get https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz opus) || exit 1
+d=$(get https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz opus) || exit 1
 if prepare "$d"; then
     ( cd "$d" && ./configure -q --prefix="$STAGE" --disable-static --disable-doc \
         --disable-extra-programs ) || exit 1
     prepared "$d"
 fi
 ( cd "$d" && make -s -j2 && make -s install ) || exit 1
-d=$(get https://downloads.xiph.org/releases/flac/flac-1.4.3.tar.xz flac) || exit 1
+d=$(get https://downloads.xiph.org/releases/flac/flac-1.5.0.tar.xz flac) || exit 1
 if prepare "$d"; then
     ( cd "$d" && ./configure -q --prefix="$STAGE" --disable-static --disable-programs \
         --disable-examples --disable-cpplibs --enable-ogg ) || exit 1
@@ -1283,11 +1283,11 @@ if prepare "$d"; then
 fi
 ( cd "$d" && make -s -j2 && make -s install ) || exit 1
 
-echo "==== libvpx 1.14.1 ===="
+echo "==== libvpx 1.17.0 ===="
 # VP8/VP9 encode + decode for the gst vpx plugin: WebRTC sends VP8/VP9 through vpxenc,
 # which gst-libav does not provide (FFmpeg carries no VP8/VP9 encoder of its own).
 # darwin13 is the 10.9 target triple; nasm assembles the SIMD code from the PATH.
-d=$(get https://github.com/webmproject/libvpx/archive/refs/tags/v1.14.1.tar.gz vpx) || exit 1
+d=$(get https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz vpx) || exit 1
 if prepare "$d"; then
     ( cd "$d" && mkdir -p b && cd b \
       && ../configure --target=x86_64-darwin13-gcc --prefix="$STAGE" \
@@ -1300,7 +1300,7 @@ if prepare "$d"; then
 fi
 ( cd "$d/b" && make -s -j2 \
   && make -s install ) || exit 1
-# libvpx's makefile stamps a BARE install name (libvpx.9.dylib) instead of the staged
+# libvpx's makefile stamps a BARE install name (libvpx.12.dylib) instead of the staged
 # path, so consumers (libgstvpx) record a bare LC_LOAD_DYLIB that normalize()'s
 # "^$STAGE/lib/" rewrite never matches and 10.9 dyld can never resolve. Stamp the
 # staged path here, before anything links it, so consumers record the full path and
@@ -1370,15 +1370,15 @@ mkdir -p "$STAGE/lib/pkgconfig" && printf '%s\n' "prefix=$STAGE" 'libdir=${prefi
     'Name: libXML' 'Version: 2.9.13' 'Description: libXML library version2.' \
     'Libs: -L${libdir} -lxml2' 'Cflags: -I${includedir}/libxml2' > "$STAGE/lib/pkgconfig/libxml-2.0.pc" || exit 1
 
-echo "==== SQLite 3.53.4 ===="
+echo "==== SQLite 3.55.0 ===="
 # WebCore's automatic WAL hook uses SQLITE_CHECKPOINT_TRUNCATE, supported since 3.8.8.
 # The shared library and its headers supply the same SQLite API to every WebKit caller.
-SQLITE_VERSION=3.53.4
-u=https://sqlite.org/2026/sqlite-autoconf-3530400.tar.gz
+SQLITE_VERSION=3.55.0
+u=https://sqlite.org/2026/sqlite-autoconf-3550000.tar.gz
 f="$SRC/$(basename "$u")"
 [ -f "$f" ] || fetch "$u" "$f" || exit 1
 f="$SRC/sqlite-$SQLITE_VERSION-LICENSE.md"
-[ -f "$f" ] || fetch https://raw.githubusercontent.com/sqlite/sqlite/version-3.53.4/LICENSE.md "$f" || exit 1
+[ -f "$f" ] || fetch https://raw.githubusercontent.com/sqlite/sqlite/version-3.55.0/LICENSE.md "$f" || exit 1
 d=$(get "$u" sqlite) || exit 1
 if prepare "$d"; then
     # configure links -lz into everything; only the shell's archive commands call it, so the library
@@ -1448,11 +1448,11 @@ printf '%s\n' "prefix=$STAGE" 'libdir=${prefix}/lib' 'includedir=${prefix}/inclu
     'Description: EXSLT Extension library' 'Requires: libxml-2.0 libxslt' 'Libs: -L${libdir} -lexslt' 'Cflags: -I${includedir}' \
     > "$STAGE/lib/pkgconfig/libexslt.pc" || exit 1
 
-echo "==== dav1d 1.4.3 ===="
+echo "==== dav1d 1.5.5 ===="
 # FFmpeg links it (--enable-libdav1d) for AV1 via the libdav1d wrapper codec, which
 # gst-libav registers as avdec_libdav1d (see the libdav1d patch in the gst-libav
 # section) -- the runtime's AV1 decoder, also serving libavif below.
-d=$(get https://downloads.videolan.org/pub/videolan/dav1d/1.4.3/dav1d-1.4.3.tar.xz dav1d) || exit 1
+d=$(get https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz dav1d) || exit 1
 if prepare "$d"; then
     # nasm writes the assembly's dependencies only under -MD. See patches/README.md.
     ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/dav1d-nasm-depfile.patch" \
@@ -1489,12 +1489,12 @@ if ! built libyuv install/lib/libyuv.a; then
     finished libyuv "$d"
 fi
 
-echo "==== libavif 1.3.0 ===="
+echo "==== libavif 1.4.2 ===="
 # WebCore's AVIFImageDecoder (USE_AVIF): 10.9's ImageIO predates AVIF entirely. Decode only --
 # no encoder codec is enabled, so this is the demuxer plus the AV1 decode path. It builds here
 # rather than beside libwebp because it needs the dav1d above, which it finds through
 # pkg-config in $STAGE, and the libyuv above (see there for why it must be libwebrtc's).
-u=https://github.com/AOMediaCodec/libavif/archive/refs/tags/v1.3.0.tar.gz
+u=https://github.com/AOMediaCodec/libavif/archive/refs/tags/v1.4.2.tar.gz
 if ! built libavif install/lib/libavif.a; then
     d=$(get "$u" libavif)
     ( cd "$d" && mkdir -p out && cd out \
@@ -1533,13 +1533,13 @@ if ! built highway install/lib/libhwy.a; then
     finished highway "$d"
 fi
 
-echo "==== libjxl 0.12.0 ===="
+echo "==== libjxl 0.13.0 ===="
 # WebCore's JPEGXLImageDecoder (USE_JPEGXL): 10.9's ImageIO predates JPEG XL. Only the decoder
 # library, libjxl_dec.a, is built and staged, with the headers decode.h includes. It takes highway
 # and brotli from the stage. Its configure also requires a CMS for libjxl_cms, which the decoder
 # library does not link, and is given the lcms2 above. The SSSE3 tier is on: it is the highest one
 # a Core 2 runs.
-u=https://github.com/libjxl/libjxl/archive/refs/tags/v0.12.0.tar.gz
+u=https://github.com/libjxl/libjxl/archive/refs/tags/v0.13.0.tar.gz
 if ! built libjxl install/lib/libjxl_dec.a; then
     d=$(get "$u" libjxl)
     ( cd "$d" && mkdir -p out && cd out \
@@ -1582,11 +1582,11 @@ if ! built x264 install/lib/libx264.a; then
     finished x264 "$d"
 fi
 
-echo "==== FDK AAC 2.0.3 ===="
+echo "==== FDK AAC 3.0.0 ===="
 # Fraunhofer's AAC decoder under gst-plugins-bad's fdkaacdec, the runtime's AAC decoder: LC,
 # HE-AAC v1/v2, LD, ELD and MPEG-D USAC (xHE-AAC) with its LPD speech core. Static, so the plugin
 # carries it. The plugin also registers the library's encoder as fdkaacenc.
-u=https://github.com/mstorsjo/fdk-aac/archive/refs/tags/v2.0.3.tar.gz
+u=https://github.com/mstorsjo/fdk-aac/archive/refs/tags/v3.0.0.tar.gz
 if ! built fdkaac install/lib/libfdk-aac.a; then
     d=$(get "$u" fdkaac) || exit 1
     ( cd "$d" && patch -p1 < "$HERE/patches/fdk-aac-adts-channel-configuration.patch" ) \
@@ -1606,11 +1606,7 @@ if ! built fdkaac install/lib/libfdk-aac.a; then
 fi
 
 echo "==== GStreamer $GST_VER (core) ===="
-# -Dc_std=gnu11: GStreamer 1.28's project() sets c_std=gnu11,c11 (a meson fallback list),
-# which add_languages('objc') propagates to objc_std; meson 1.5.2 rejects a list for
-# objc_std ("Value gnu11,c11 ... is not one of the choices"). Pin c_std to the single
-# value gnu11 (fully supported by clang-22) so objc_std inherits a valid single value.
-GSTOPTS="-Dbuildtype=release -Dtests=disabled -Dexamples=disabled -Ddoc=disabled -Dc_std=gnu11"
+GSTOPTS="-Dbuildtype=release -Dtests=disabled -Dexamples=disabled -Ddoc=disabled"
 # -Dtools=enabled: gst-inspect-1.0/gst-launch-1.0 deploy into deps/build/bin for
 # running pipelines against the shipped runtime.
 d=$(get https://gstreamer.freedesktop.org/src/gstreamer/gstreamer-$GST_VER.tar.xz gstcore) || exit 1
@@ -1658,7 +1654,6 @@ fi
 echo "==== gst-plugins-base ===="
 d=$(get https://gstreamer.freedesktop.org/src/gst-plugins-base/gst-plugins-base-$GST_VER.tar.xz gstbase) || exit 1
 if prepare "$d"; then
-    ( cd "$d" && patch -p1 < "$HERE/patches/gst-plugins-base-video-converter-range.patch" ) || exit 1
     # urisourcebin owns the parsebin in a playbin3 pipeline, and nothing resets it
     # when a stream's media type changes mid-play, so an MSE SourceBuffer handed a clear period and then
     # an encrypted one stops at the change. This gives urisourcebin the reset decodebin3 already performs
@@ -1666,10 +1661,6 @@ if prepare "$d"; then
     ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-base-urisourcebin-reset-parsebin-on-caps-change.patch" \
         && patch -p1 < "$HERE/patches/gst-plugins-base-urisourcebin-reset-parsebin-on-caps-change.patch" ) \
       || { echo "gst-plugins-base urisourcebin parsebin-reset patch failed to apply"; exit 1; }
-    # urisourcebin: sync parsebin under its own state lock. See patches/README.md.
-    ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-base-urisourcebin-parsebin-state-lock.patch" \
-        && patch -p1 < "$HERE/patches/gst-plugins-base-urisourcebin-parsebin-state-lock.patch" ) \
-      || { echo "gst-plugins-base urisourcebin parsebin state-lock patch failed to apply"; exit 1; }
     # audiodecoder: a reset forgets the subframe samples of the frames it drops. See patches/README.md.
     ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-base-audiodecoder-reset-subframe-samples.patch" \
         && patch -p1 < "$HERE/patches/gst-plugins-base-audiodecoder-reset-subframe-samples.patch" ) \
@@ -1802,10 +1793,18 @@ if prepare "$d"; then
     ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-good-adaptivedemux2-sparse-text.patch" \
         && patch -p1 < "$HERE/patches/gst-plugins-good-adaptivedemux2-sparse-text.patch" ) \
       || { echo "FATAL: gst-plugins-good adaptivedemux2 sparse text patch failed to apply"; exit 1; }
-    # hlsdemux2: validate the PKCS7 padding of a decrypted fragment. See patches/README.md.
+    # hlsdemux2: a fragment rejected for its PKCS7 padding posts a decrypt error. See patches/README.md.
     ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-good-adaptivedemux2-hls-pkcs7-padding.patch" \
         && patch -p1 < "$HERE/patches/gst-plugins-good-adaptivedemux2-hls-pkcs7-padding.patch" ) \
       || { echo "FATAL: gst-plugins-good hlsdemux2 PKCS7 padding patch failed to apply"; exit 1; }
+    # hlsdemux2: a playlist download without data is a failed download. See patches/README.md.
+    ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-good-adaptivedemux2-hls-empty-playlist.patch" \
+        && patch -p1 < "$HERE/patches/gst-plugins-good-adaptivedemux2-hls-empty-playlist.patch" ) \
+      || { echo "FATAL: gst-plugins-good hlsdemux2 empty playlist patch failed to apply"; exit 1; }
+    # adaptivedemux2: the streams stop before PAUSED to READY deactivates the pads. See patches/README.md.
+    ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-good-adaptivedemux2-stop-streams-before-pad-deactivation.patch" \
+        && patch -p1 < "$HERE/patches/gst-plugins-good-adaptivedemux2-stop-streams-before-pad-deactivation.patch" ) \
+      || { echo "FATAL: gst-plugins-good adaptivedemux2 stream stop patch failed to apply"; exit 1; }
     # matroska looks libbz2 up by a bare library and header search rather than pkg-config; the search
     # paths name the bzip2 above. png is disabled: WebCore decodes PNG itself.
     ( cd "$d" && LDFLAGS="-L$STAGE/lib $LDFLAGS" CPPFLAGS="-I$STAGE/include" OBJCFLAGS="$OBJCFLAGS$OBJC_PRIVATE_CLASS_FLAGS" \
@@ -1898,9 +1897,6 @@ if prepare "$d"; then
     ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-bad-mpegtsmux-eac3.patch" \
         && patch -p1 < "$HERE/patches/gst-plugins-bad-mpegtsmux-eac3.patch" ) \
       || { echo "gst-plugins-bad EAC3 mux patch failed to apply"; exit 1; }
-    ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-bad-atsc-rrt-fields.patch" \
-        && patch -p1 < "$HERE/patches/gst-plugins-bad-atsc-rrt-fields.patch" ) \
-      || { echo "gst-plugins-bad RRT fields patch failed to apply"; exit 1; }
     # Media HTTP requests use webkitwebsrc; libcurl is a WebCore networking dependency.
     # aes is disabled: WebKit uses hlsdemux2's EVP decryption and has no aesenc/aesdec caller. hls is
     # disabled: HLS plays through hlsdemux2 (gst-plugins-good). bz2 is disabled: bz2dec/bz2enc register at
@@ -1919,19 +1915,19 @@ echo "==== gst-plugins-ugly (x264) ===="
 d=$(get https://gstreamer.freedesktop.org/src/gst-plugins-ugly/gst-plugins-ugly-$GST_VER.tar.xz gstugly) || exit 1
 if prepare "$d"; then
     ( cd "$d" && "$MESON" setup b --prefix="$STAGE" \
-        -Dbuildtype=release -Dtests=disabled -Ddoc=disabled -Dc_std=gnu11 \
+        -Dbuildtype=release -Dtests=disabled -Ddoc=disabled \
         -Dauto_features=disabled -Dgpl=enabled -Dx264=enabled ) || exit 1
     prepared "$d"
 fi
 ( cd "$d" && "$MESON" compile -C b -j 2 \
   && "$MESON" install -C b ) || exit 1
 
-echo "==== gst-plugins-rs closedcaption 0.15.2 ===="
+echo "==== gst-plugins-rs closedcaption 0.15.4+fixup ===="
 # WebCore converts in-band CEA-608 to WebVTT through cea608tott. The C closedcaption
 # plugin alone does not provide it. Keep all Rust converters, without the optional
 # native Cairo/Pango overlays: WebCore renders the resulting cues itself.
-u=https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs/-/archive/0.15.2/gst-plugins-rs-0.15.2.tar.gz
-archive="$SRC/gst-plugins-rs-0.15.2.tar.gz"
+u=https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs/-/archive/0.15.4+fixup/gst-plugins-rs-0.15.4+fixup.tar.gz
+archive="$SRC/gst-plugins-rs-0.15.4+fixup.tar.gz"
 [ -f "$archive" ] || fetch "$u" "$archive" || exit 1
 d=$(get "$u" gstclosedcaption) || exit 1
 if prepare "$d"; then
@@ -2006,21 +2002,14 @@ echo "==== wk_pdf (hayro 0.9.0) ===="
     cp -p wk_pdf.h "$STAGE/include/" || exit 1
 ) || exit 1
 
-echo "==== FFmpeg 8.1.3 ===="
+echo "==== FFmpeg 9.1 ===="
 # Apple-framework codepaths stay off: decoding runs through FFmpeg's own codecs so
 # behavior is identical on every 10.9 install. libdav1d supplies AV1 inside FFmpeg,
 # surfaced as gst-libav's avdec_libdav1d (see the dav1d note above).
 # FFmpeg's configure ignores the LDFLAGS environment, so the gap archive rides in
 # --extra-ldflags here.
-d=$(get https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz ffmpeg) || exit 1
+d=$(get https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz ffmpeg) || exit 1
 if prepare "$d"; then
-    # The hevc decoder's VPS-extension parser answers the non-standard extension Apple's
-    # VideoToolbox writes for HEVC-with-alpha with AVERROR_INVALIDDATA, which drops the VPS
-    # and with it every frame of the stream. Upstream commit eedf8f0165fe keeps the already
-    # parsed alpha-layer topology on that path, so both layers decode. See patches/README.md.
-    ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/ffmpeg-hevc-alpha-videotoolbox-vps.patch" \
-        && patch -p1 < "$HERE/patches/ffmpeg-hevc-alpha-videotoolbox-vps.patch" ) \
-      || { echo "FFmpeg hevc-alpha VPS patch failed to apply"; exit 1; }
     # Only the components the port runs are built. Decoders: H.264, HEVC, MPEG-4 Part 2, MPEG-1/2
     # video (through mpeg2video), H.263, Sorenson Spark, Microsoft Video 1, AC-3, E-AC-3 and DTS,
     # which GStreamerRegistryScanner advertises (vtdec, ranked below them, is 10.9's VideoToolbox
@@ -2046,20 +2035,15 @@ if prepare "$d"; then
 fi
 ( cd "$d" && make -s -j2 > /dev/null && make -s install > /dev/null ) || exit 1
 
-echo "==== libheif 1.23.5 ===="
+echo "==== libheif 1.23.7 ===="
 # This port's HEIFImageDecoder (AquaWebKitSupport/source): HEIC/HEIF still images, which 10.9's
 # ImageIO predates. The HEVC-coded items decode through FFmpeg's hevc decoder -- the one the media
 # runtime already runs for HEVC video -- via libheif's FFmpeg backend compiled into libheif.a over the
 # libavcodec above. Plugin loading is off, so no codec module is read from disk; the other backends,
 # the encoders, the uncompressed and header-compression codecs and the tools are off too.
-u=https://github.com/strukturag/libheif/releases/download/v1.23.5/libheif-1.23.5.tar.gz
+u=https://github.com/strukturag/libheif/releases/download/v1.23.7/libheif-1.23.7.tar.gz
 if ! built libheif install/lib/libheif.a; then
     d=$(get "$u" libheif)
-    # libheif's FFmpeg backend hands libavcodec packets without the input padding its HEVC parser
-    # reads into. See patches/README.md.
-    ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/libheif-ffmpeg-decoder-input-padding.patch" \
-        && patch -p1 < "$HERE/patches/libheif-ffmpeg-decoder-input-padding.patch" ) \
-      || { echo "libheif FFmpeg input-padding patch failed to apply"; exit 1; }
     ( cd "$d" && mkdir -p out && cd out \
       && "$CMAKE" -G Ninja -DCMAKE_MAKE_PROGRAM="$NINJA" \
            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
@@ -2120,6 +2104,10 @@ if prepare "$d"; then
         && patch -p1 < "$HERE/patches/gst-libav-avviddec-clear-decode-only-on-copied-output.patch" ) \
       || { echo "gst-libav decode-only patch failed to apply"; exit 1; }
     ( cd "$d" && patch -p1 < "$HERE/patches/gst-libav-utvideo.patch" ) || exit 1
+    # avviddec: the ghost-frame sweep leaves frames FFmpeg holds a buffer for. See patches/README.md.
+    ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-libav-avviddec-ghost-sweep-spares-held-frames.patch" \
+        && patch -p1 < "$HERE/patches/gst-libav-avviddec-ghost-sweep-spares-held-frames.patch" ) \
+      || { echo "gst-libav ghost sweep patch failed to apply"; exit 1; }
     # gst-libav's option set has no "examples"; it takes the shared options minus that one.
     ( cd "$d" && "$MESON" setup b --prefix="$STAGE" -Dbuildtype=release -Dtests=disabled \
         -Ddoc=disabled ) || exit 1
@@ -2146,10 +2134,10 @@ echo "==== layout-test Apache ===="
     fi
     ( cd "$d" && make -j2 && make install ) || exit 1
 
-    d=$(get https://archive.apache.org/dist/httpd/httpd-2.4.68.tar.bz2 httpd)
+    d=$(get https://archive.apache.org/dist/httpd/httpd-2.4.72.tar.bz2 httpd)
     if prepare "$d"; then
         apr=$(get https://archive.apache.org/dist/apr/apr-1.7.6.tar.bz2 httpd-apr)
-        apu=$(get https://archive.apache.org/dist/apr/apr-util-1.6.5.tar.bz2 httpd-apr-util)
+        apu=$(get https://archive.apache.org/dist/apr/apr-util-1.6.6.tar.bz2 httpd-apr-util)
         mv "$apr" "$d/srclib/apr"
         mv "$apu" "$d/srclib/apr-util"
         modules=$(awk '$1 == "LoadModule" && $2 != "mpm_prefork_module" { sub(/_module$/, "", $2); print $2 }' \
@@ -2306,7 +2294,7 @@ collect_dylib() {  # collect_dylib <staged-real-file> <dest-dir> <rpath-to-libdi
   # here, BEFORE the -id rewrite below replaces it. (Reading it from the copy after
   # the rewrite yields the file name instead of the majored name, the majored name
   # then never exists in the deployed tree, and every dependent -- gst-libav on
-  # libavcodec.62.dylib first among them -- fails to load.)
+  # libavcodec.63.dylib first among them -- fails to load.)
   id=$("$CCTOOLS/otool" -D "$f" | tail -1)
   idbase=$(basename "$id"); filebase=$(basename "$f")
   case "$idbase" in *.dylib) : ;; *) idbase="$filebase" ;; esac
@@ -2314,7 +2302,7 @@ collect_dylib() {  # collect_dylib <staged-real-file> <dest-dir> <rpath-to-libdi
   cp "$f" "$out"
   "$INT" -id "@rpath/$idbase" "$out" || exit 1
   normalize "$out" "$rp"
-  # the original on-disk name (e.g. libavcodec.62.28.102.dylib) aliases the canonical
+  # the original on-disk name (e.g. libavcodec.63.24.100.dylib) aliases the canonical
   # majored name
   if [ "$filebase" != "$idbase" ]; then ln -sf "$idbase" "$destdir/$filebase"; fi
 }
@@ -2431,7 +2419,7 @@ echo "==== license texts ===="
 # Readerable.js's, Apache 2.0 Readability's), and of each GNU license one offers or states whose text
 # its library lacks (its GNU_TEXTS), and the license files of the projects whose code WebKit's own
 # files carry (its UPSTREAM_TEXTS), each at a pinned release.
-SPDX_RELEASE=v3.24.0
+SPDX_RELEASE=v3.29.0
 SPDX_TEXTS="MPL-2.0 Apache-2.0 PSF-2.0 BSD-3-Clause GPL-2.0-only"
 for id in $SPDX_TEXTS; do
   f="$SRC/spdx-$SPDX_RELEASE-$id.txt"

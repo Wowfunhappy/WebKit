@@ -98,7 +98,7 @@
      demux->current_variant = demux->pending_variant;
 --- a/ext/adaptivedemux2/hls/gsthlsdemux-stream.c
 +++ b/ext/adaptivedemux2/hls/gsthlsdemux-stream.c
-@@ -1425,6 +1425,11 @@
+@@ -1438,6 +1438,11 @@
       * and we should never get a callback for a stale download URI */
      g_assert (!g_strcmp0 (stream->pending_rendition->uri, new_playlist_uri));
  
@@ -112,7 +112,7 @@
      stream->current_rendition = stream->pending_rendition;
 --- a/ext/adaptivedemux2/hls/m3u8.c
 +++ b/ext/adaptivedemux2/hls/m3u8.c
-@@ -3337,6 +3337,46 @@
+@@ -3340,6 +3340,46 @@
    return playlist;
  }
  

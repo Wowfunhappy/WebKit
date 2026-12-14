@@ -73,7 +73,7 @@
  static GstFlowReturn
  gst_matroska_demux_parse_stream (GstMatroskaDemux * demux, GstEbmlRead * ebml,
      GstMatroskaTrackContext ** dest_context)
-@@ -1851,6 +1913,7 @@
+@@ -1863,6 +1925,7 @@
                gst_matroska_track_encryption_cipher_mode_name
                (enc->enc_cipher_mode), NULL);
            gst_structure_set_name (s, "application/x-webm-enc");

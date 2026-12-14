@@ -3,7 +3,7 @@
 # Constrained Baseline output caps retain the native SPS constraint flags.
 --- a/sys/applemedia/vtenc.c
 +++ b/sys/applemedia/vtenc.c
-@@ -363,11 +363,27 @@
+@@ -362,11 +362,27 @@
    }
  
    switch (codec_details->format_id) {
@@ -61,7 +61,7 @@
        }
 --- a/sys/applemedia/vtenc.h
 +++ b/sys/applemedia/vtenc.h
-@@ -81,6 +81,7 @@
+@@ -82,6 +82,7 @@
    CMVideoCodecType specific_format_id;
    CFStringRef profile_level;
    GstH264Profile h264_profile;

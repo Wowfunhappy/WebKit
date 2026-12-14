@@ -65,7 +65,7 @@
  
    gstelement_class->change_state = gst_adaptive_demux_change_state;
    gstelement_class->query = gst_adaptive_demux_query;
-@@ -842,6 +850,13 @@
+@@ -855,6 +863,13 @@
            gst_static_pad_template_get
            (&gst_adaptive_demux_subtitlesrc_template);
        break;
@@ -79,7 +79,7 @@
      default:
        g_assert_not_reached ();
        return NULL;
-@@ -1491,6 +1506,7 @@
+@@ -1532,6 +1547,7 @@
    demux->priv->n_audio_streams = 0;
    demux->priv->n_video_streams = 0;
    demux->priv->n_subtitle_streams = 0;

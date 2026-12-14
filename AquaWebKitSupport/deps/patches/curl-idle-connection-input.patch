@@ -1,15 +1,15 @@
 --- a/lib/conncache.c
 +++ b/lib/conncache.c
-@@ -951,7 +951,12 @@
+@@ -1048,7 +1048,12 @@
    DEBUGASSERT(!data->conn);
-   if(!CONN_INUSE(conn) && cpool_conn_maxage(data, conn, pnow)) /* too old? */
+   if(cpool_conn_can_be_closed(conn) && cpool_conn_too_old(data, conn, pnow))
      return FALSE;
--  if(curlx_ptimediff_ms(pnow, &conn->lastchecked) < 1000)
+-  if((curlx_ptimediff_ms(pnow, &conn->created) - conn->lastchecked_ms) < 1000)
 +  /* An idle connection that is not multiplexed is polled for input on every
 +   * reuse, so bytes a server wrote past its last response (a body longer than
 +   * its Content-Length) retire the connection instead of being read as the
 +   * next response. */
-+  if(curlx_ptimediff_ms(pnow, &conn->lastchecked) < 1000 &&
++  if((curlx_ptimediff_ms(pnow, &conn->created) - conn->lastchecked_ms) < 1000 &&
 +     (CONN_INUSE(conn) || Curl_conn_is_multiplex(conn, FIRSTSOCKET)))
      return TRUE;
  

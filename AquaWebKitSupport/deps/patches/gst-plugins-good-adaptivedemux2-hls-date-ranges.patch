@@ -236,7 +236,7 @@
  
      g_free (self->last_data);
      g_mutex_clear (&self->lock);
-@@ -1154,6 +1344,12 @@
+@@ -1156,6 +1346,12 @@
                (GDestroyNotify) gst_m3u8_preload_hint_unref);
          }
          g_ptr_array_add (self->preload_hints, hint);

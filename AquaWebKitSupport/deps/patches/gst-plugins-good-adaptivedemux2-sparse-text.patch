@@ -114,7 +114,7 @@
    if (demux->priv->outputs) {
      GstEvent *eos = gst_event_new_eos ();
  
-@@ -1915,6 +1982,14 @@
+@@ -1922,6 +1989,14 @@
      stream)
  {
    GstAdaptiveDemux *demux = stream->demux;
@@ -197,7 +197,7 @@
  void gst_adaptive_demux_track_update_level_locked (GstAdaptiveDemuxTrack * track);
 --- a/ext/adaptivedemux2/gstadaptivedemux.c
 +++ b/ext/adaptivedemux2/gstadaptivedemux.c
-@@ -1896,7 +1896,8 @@
+@@ -1918,7 +1918,8 @@
          track->eos, GST_TIME_ARGS (track->level_time),
          GST_TIME_ARGS (track->buffering_threshold));
  
@@ -207,7 +207,7 @@
        if (!track->eos) {
          gint cur_percent;
  
-@@ -2351,32 +2352,45 @@
+@@ -2373,32 +2374,45 @@
    if (IS_SNAP_SEEK (flags)) {
      GstAdaptiveDemux2Stream *default_stream = NULL;
      GstAdaptiveDemux2Stream *stream = NULL;
@@ -261,7 +261,7 @@
        stream = default_stream;
  
      if (stream) {
-@@ -2409,6 +2423,12 @@
+@@ -2431,6 +2445,12 @@
  
        /* Handle fragment info waiting on BUSY */
        while (flow_ret == GST_ADAPTIVE_DEMUX_FLOW_BUSY) {
@@ -274,7 +274,7 @@
          if (!gst_adaptive_demux2_stream_wait_prepared (stream))
            break;
          flow_ret = gst_adaptive_demux2_stream_update_fragment_info (stream);
-@@ -2612,11 +2632,14 @@
+@@ -2635,11 +2655,14 @@
        }
  
        gst_adaptive_demux2_stream_start (stream);
@@ -292,7 +292,7 @@
        for (trackiter = stream->tracks; trackiter; trackiter = trackiter->next) {
          GstAdaptiveDemuxTrack *track =
              (GstAdaptiveDemuxTrack *) trackiter->data;
-@@ -3378,6 +3401,14 @@
+@@ -3401,6 +3424,14 @@
        if (stream != NULL && !gst_adaptive_demux2_stream_is_running (stream))
          gst_adaptive_demux_track_flush (slot->track);
  
@@ -307,7 +307,7 @@
        tmp = demux->priv->outputs = g_list_remove (demux->priv->outputs, slot);
        gst_adaptive_demux_output_slot_free (demux, slot);
      } else
-@@ -3505,12 +3536,59 @@
+@@ -3528,12 +3559,59 @@
  
  }
  
@@ -367,7 +367,7 @@
    gboolean all_tracks_empty;
    GstFlowReturn ret;
  
-@@ -3531,8 +3609,15 @@
+@@ -3554,8 +3632,15 @@
    ret = GST_FLOW_OK;
    global_output_position = GST_CLOCK_STIME_NONE;
    all_tracks_empty = TRUE;
@@ -383,7 +383,7 @@
      GST_DEBUG_OBJECT (demux, "Waiting for data");
      g_cond_wait (&demux->priv->tracks_add, &demux->priv->tracks_lock);
      GST_DEBUG_OBJECT (demux, "Done waiting for data");
-@@ -3591,7 +3676,11 @@
+@@ -3614,7 +3699,11 @@
      } else if (!track->eos) {
        GST_DEBUG_ID (track->id, "Need timed data");
        all_tracks_empty = FALSE;
@@ -396,7 +396,7 @@
      } else {
        GST_DEBUG_ID (track->id, "Track is EOS, not waiting for timed data");
  
-@@ -3601,6 +3690,15 @@
+@@ -3624,6 +3713,15 @@
      }
    }
  
@@ -475,7 +475,7 @@
    adaptivedemux2stream_class->stream_seek = gst_hls_demux_stream_seek;
    adaptivedemux2stream_class->advance_fragment =
        gst_hls_demux_stream_advance_fragment;
-@@ -1126,6 +1130,15 @@
+@@ -1139,6 +1143,15 @@
        hls_stream->current_segment, stream->demux->segment.rate > 0);
  }
  
@@ -491,7 +491,7 @@
  static GstFlowReturn
  gst_hls_demux_stream_advance_fragment (GstAdaptiveDemux2Stream * stream)
  {
-@@ -1133,6 +1146,11 @@
+@@ -1146,6 +1159,11 @@
    GstHLSDemux *hlsdemux = (GstHLSDemux *) stream->demux;
    GstM3U8MediaSegment *new_segment = NULL;
  
@@ -503,7 +503,7 @@
    /* If we're playing partial segments, we need to continue
     * doing that. We can only swap back to a full segment on a
     * segment boundary */
-@@ -1335,7 +1353,25 @@
+@@ -1348,7 +1366,25 @@
                demux->main_stream->playlist, &found_segment_discont)) {
          GST_DEBUG_OBJECT (stream,
              "Could not do fallback synchronization of rendition stream to variant stream");
@@ -530,7 +530,7 @@
        }
      }
    } else {
-@@ -1399,6 +1435,12 @@
+@@ -1412,6 +1448,12 @@
      }
  
      if (new_segment) {
@@ -543,7 +543,7 @@
        if (new_segment->discont_sequence !=
            stream->current_segment->discont_sequence)
          gst_hls_demux_add_time_mapping (demux, new_segment->discont_sequence,
-@@ -1508,7 +1550,8 @@
+@@ -1521,7 +1563,8 @@
    if (hls_stream->is_variant) {
      GstHLSDemux *demux = GST_HLS_DEMUX_STREAM_GET_DEMUX (hls_stream);
      gst_hls_demux_handle_variant_playlist_update_error (demux, playlist_uri);
@@ -553,7 +553,7 @@
      GstHLSDemux *demux = GST_HLS_DEMUX_STREAM_GET_DEMUX (hls_stream);
      GST_ELEMENT_ERROR (demux, STREAM, FAILED,
          (_("Internal data stream error.")),
-@@ -1586,6 +1629,9 @@
+@@ -1599,6 +1642,9 @@
    GstM3U8PartialSegment *part = NULL;
    gboolean discont;
  
@@ -563,7 +563,7 @@
    /* Return BUSY if no playlist is loaded yet. Even if
     * we switched and another playlist is loading,
     * we'll keep trying to load one */
-@@ -1638,7 +1684,11 @@
+@@ -1651,7 +1697,11 @@
        if (gst_hls_media_playlist_has_lost_sync (hlsdemux_stream->playlist,
                stream->current_position)) {
          GST_WARNING_OBJECT (stream, "Lost SYNC !");
@@ -576,7 +576,7 @@
        }
        GST_DEBUG_OBJECT (stream,
            "Looking up segment for position %" GST_TIME_FORMAT,
-@@ -1680,7 +1730,12 @@
+@@ -1693,7 +1743,12 @@
        GST_DEBUG_OBJECT (stream,
            "Partial segment idx %d is not available in current playlist",
            hlsdemux_stream->part_idx);
@@ -590,7 +590,7 @@
      }
  
      if (hlsdemux_stream->part_idx >= file->partial_segments->len) {
-@@ -1765,7 +1820,8 @@
+@@ -1778,7 +1833,8 @@
    /* Other info could come from the part when playing partial segments */
  
    if (part == NULL) {
@@ -600,7 +600,7 @@
        stream->fragment.stream_time = file->stream_time;
      }
      stream->fragment.uri = g_strdup (file->uri);
-@@ -1774,7 +1830,8 @@
+@@ -1787,7 +1843,8 @@
        stream->fragment.range_end = file->offset + file->size - 1;
      stream->fragment.duration = file->duration;
    } else {
@@ -624,7 +624,7 @@
    /* Playlist loading helper */
 --- a/ext/adaptivedemux2/hls/m3u8.c
 +++ b/ext/adaptivedemux2/hls/m3u8.c
-@@ -2455,8 +2455,13 @@
+@@ -2457,8 +2457,13 @@
      *discont = g_strcmp0 (res->uri, cand->uri) != 0;
    }
  
@@ -640,7 +640,7 @@
      GstClockTimeDiff stream_time_offset = 0;
      /* If there is a PDT on both segments, adjust the stream time
       * by the difference to align them precisely (hopefully).
-@@ -2477,7 +2482,7 @@
+@@ -2479,7 +2484,7 @@
      gst_m3u8_media_segment_fill_partial_stream_times (res);
    }
  

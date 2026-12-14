@@ -4,7 +4,7 @@
 
 --- a/gst/flv/gstflvdemux.c
 +++ b/gst/flv/gstflvdemux.c
-@@ -3081,7 +3081,10 @@
+@@ -3092,7 +3092,10 @@
  parse:
    if (G_UNLIKELY (ret != GST_FLOW_OK)) {
      GST_DEBUG_OBJECT (demux, "got flow return %s", gst_flow_get_name (ret));
@@ -16,7 +16,7 @@
    }
  
    if (G_UNLIKELY (demux->flushing)) {
-@@ -3236,7 +3239,6 @@
+@@ -3247,7 +3250,6 @@
        if (!flv_demux_handle_seek_push (demux, event))
          goto seek_failed;
  
@@ -24,7 +24,7 @@
        demux->state = FLV_STATE_TAG_TYPE;
        goto beach;
      }
-@@ -3809,6 +3811,7 @@
+@@ -3820,6 +3822,7 @@
    gint64 start, stop;
    gdouble rate;
    gboolean update, flush, ret;
@@ -32,7 +32,7 @@
    GstSegment seeksegment;
  
    gst_event_parse_seek (event, &rate, &format, &flags,
-@@ -3838,11 +3841,24 @@
+@@ -3849,11 +3852,24 @@
  
      GST_DEBUG_OBJECT (demux, "generating an upstream seek at position %"
          G_GUINT64_FORMAT, offset);
@@ -62,7 +62,7 @@
      if (G_UNLIKELY (!ret)) {
        GST_WARNING_OBJECT (demux, "upstream seek failed");
      }
-@@ -3867,6 +3883,15 @@
+@@ -3878,6 +3894,15 @@
      /* Ok seek succeeded, take the newly configured segment */
      memcpy (&demux->segment, &seeksegment, sizeof (GstSegment));
  
@@ -78,7 +78,7 @@
      /* Tell all the stream a new segment is needed */
      for (guint i = 0; i < demux->audio_tracks->len; i++) {
        GstFlvDemuxTrack *track = g_ptr_array_index (demux->audio_tracks, i);
-@@ -3937,6 +3962,7 @@
+@@ -3948,6 +3973,7 @@
  
      /* copy the event */
      gst_event_replace (&demux->seek_event, event);
@@ -86,7 +86,7 @@
  
      /* set the building_index flag so that only one thread can setup the
       * structures for index seeking. */
-@@ -4236,6 +4262,12 @@
+@@ -4247,6 +4273,12 @@
        gst_flv_demux_flush (demux, TRUE);
        ret = gst_flv_demux_push_src_event (demux, event);
        break;
@@ -99,7 +99,7 @@
      case GST_EVENT_EOS:
      {
        GstIndex *index;
-@@ -4260,7 +4292,32 @@
+@@ -4271,7 +4303,32 @@
            demux->no_more_pads = TRUE;
          }
  

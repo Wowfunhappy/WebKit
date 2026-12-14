@@ -1,5 +1,5 @@
---- a/libMpegTPEnc/src/tpenc_lib.cpp
-+++ b/libMpegTPEnc/src/tpenc_lib.cpp
+--- a/cpp/libMpegTPEnc/src/tpenc_lib.cpp
++++ b/cpp/libMpegTPEnc/src/tpenc_lib.cpp
 @@ -256,6 +256,14 @@
    /* Copy configuration structure */
    FDKmemcpy(&hTpEnc->config, cconfig, sizeof(CODER_CONFIG));

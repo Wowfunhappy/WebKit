@@ -1,15 +1,22 @@
 --- a/lib/http.c
 +++ b/lib/http.c
-@@ -3858,7 +3858,6 @@
+@@ -3881,9 +3881,7 @@
  CURLcode Curl_verify_header(struct Curl_easy *data,
                              const char *hd, size_t hdlen)
  {
 -  struct SingleRequest *k = &data->req;
-   const char *ptr = memchr(hd, 0x00, hdlen);
-   if(ptr) {
-     /* this is bad, bail out */
-@@ -3873,23 +3872,19 @@
-       return CURLE_WEIRD_SERVER_REPLY;
+   size_t i;
+-  bool has_colon = FALSE;
+   for(i = 0; i < hdlen; i++) {
+     switch(hd[i]) {
+     case '\0':
+@@ -3897,25 +3895,21 @@
+         return CURLE_WEIRD_SERVER_REPLY;
+       }
+       break;
+-    case ':':
+-      has_colon = TRUE;
+-      break;
      }
    }
 -  if(k->headerline < 2)
@@ -18,13 +25,10 @@
 -  if(((hd[0] == ' ') || (hd[0] == '\t')) && k->headerline > 2)
 -    /* line folding, cannot happen on line 2 */
 -    ;
--  else {
--    ptr = memchr(hd, ':', hdlen);
--    if(!ptr) {
--      /* this is bad, bail out */
--      failf(data, "Header without colon");
--      return CURLE_WEIRD_SERVER_REPLY;
--    }
+-  else if(!has_colon) {
+-    /* this is bad, bail out */
+-    failf(data, "Header without colon");
+-    return CURLE_WEIRD_SERVER_REPLY;
 -  }
    return CURLE_OK;
  }
@@ -42,7 +46,7 @@
  CURLcode Curl_bump_headersize(struct Curl_easy *data,
                                size_t delta,
                                bool connect_only)
-@@ -4156,7 +4151,7 @@
+@@ -4182,7 +4176,7 @@
        infof(data, "Lying server, not serving HTTP/2");
    }
  
@@ -51,7 +55,7 @@
      /* Intermediate responses might trigger processing of more responses,
       * write the last header to the client before proceeding. */
      result = http_write_header(data, last_hd, last_hd_len);
-@@ -4165,17 +4160,12 @@
+@@ -4191,17 +4185,12 @@
        goto out;
    }
  
@@ -71,7 +75,7 @@
    k->header = FALSE;
    if(conn->bits.upgrade_in_progress) {
      /* Asked for protocol upgrade, but it was not selected */
-@@ -4327,12 +4317,21 @@
+@@ -4363,12 +4352,21 @@
              if(ISBLANK(p[2])) {
                k->httpversion = (unsigned char)(10 + (p[1] - '0'));
                p += 3;
@@ -99,7 +103,7 @@
                }
              }
            }
-@@ -4409,6 +4408,12 @@
+@@ -4445,6 +4443,12 @@
    if(result)
      return result;
  
@@ -267,7 +271,7 @@
                hd_type |= CLIENTWRITE_CONNECT;
 --- a/lib/http_chunks.h
 +++ b/lib/http_chunks.h
-@@ -40,10 +40,21 @@
+@@ -41,10 +41,21 @@
  
  typedef enum {
    /* await and buffer all hexadecimal digits until we get one that is not a
@@ -293,7 +297,7 @@
    /* We eat the amount of data specified. When done, we move on to the
 --- a/lib/cf-h1-proxy.c
 +++ b/lib/cf-h1-proxy.c
-@@ -482,6 +482,17 @@
+@@ -438,6 +438,17 @@
    if(result)
      return result;
  

@@ -23,7 +23,7 @@ diff --git a/subprojects/gstreamer/gst/gstpad.c b/subprojects/gstreamer/gst/gstp
 index 24275b3ebec..018cefc7912 100644
 --- a/subprojects/gstreamer/gst/gstpad.c
 +++ b/subprojects/gstreamer/gst/gstpad.c
-@@ -4882,6 +4882,10 @@ gst_pad_push_data (GstPad * pad, GstPadProbeType type, void *data)
+@@ -4874,6 +4874,10 @@
    if (G_UNLIKELY ((ret = check_sticky (pad, NULL))) != GST_FLOW_OK)
      goto events_error;
  
@@ -34,7 +34,7 @@ index 24275b3ebec..018cefc7912 100644
    /* do block probes */
    PROBE_HANDLE (pad, type | GST_PAD_PROBE_TYPE_BLOCK, data, probe_stopped,
        probe_handled);
-@@ -4890,6 +4894,9 @@ gst_pad_push_data (GstPad * pad, GstPadProbeType type, void *data)
+@@ -4882,6 +4886,9 @@
    if (G_UNLIKELY ((ret = check_sticky (pad, NULL))) != GST_FLOW_OK)
      goto events_error;
  
@@ -44,7 +44,7 @@ index 24275b3ebec..018cefc7912 100644
    /* do post-blocking probes */
    PROBE_HANDLE (pad, type, data, probe_stopped, probe_handled);
  
-@@ -4897,6 +4904,9 @@ gst_pad_push_data (GstPad * pad, GstPadProbeType type, void *data)
+@@ -4889,6 +4896,9 @@
    if (G_UNLIKELY ((ret = check_sticky (pad, NULL))) != GST_FLOW_OK)
      goto events_error;
  
@@ -58,7 +58,7 @@ diff --git a/subprojects/gstreamer/tests/check/gst/gstpad.c b/subprojects/gstrea
 index 609e30963c2..1065a96fa0a 100644
 --- a/subprojects/gstreamer/tests/check/gst/gstpad.c
 +++ b/subprojects/gstreamer/tests/check/gst/gstpad.c
-@@ -1031,6 +1031,120 @@ GST_START_TEST (test_push_linked_flushing)
+@@ -1031,6 +1031,120 @@
  
  GST_END_TEST;
  
@@ -179,7 +179,7 @@ index 609e30963c2..1065a96fa0a 100644
  static GstBuffer *
  buffer_from_string (const gchar * str)
  {
-@@ -3743,6 +3857,8 @@ gst_pad_suite (void)
+@@ -3693,6 +3807,8 @@
    tcase_add_test (tc_chain, test_push_unlinked);
    tcase_add_test (tc_chain, test_push_linked);
    tcase_add_test (tc_chain, test_push_linked_flushing);

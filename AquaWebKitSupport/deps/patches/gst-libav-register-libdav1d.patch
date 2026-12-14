@@ -11,7 +11,7 @@
 # Applied by build_deps with patch -p1.
 --- a/ext/libav/gstavviddec.c	2026-08-09 23:17:52.000000000 -0400
 +++ b/ext/libav/gstavviddec.c	2026-08-09 23:17:54.000000000 -0400
-@@ -3019,8 +3019,13 @@
+@@ -3028,8 +3028,13 @@
  
      /* No decoders depending on external libraries (we don't build them, but
       * people who build against an external ffmpeg might have them.

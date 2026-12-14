@@ -54,7 +54,7 @@
  #define GST_HLS_DEMUX_CLASS(klass) \
 --- a/ext/adaptivedemux2/hls/m3u8.c
 +++ b/ext/adaptivedemux2/hls/m3u8.c
-@@ -2836,6 +2836,7 @@
+@@ -2838,6 +2838,7 @@
      g_free (media->name);
      g_free (media->uri);
      g_free (media->lang);
@@ -62,7 +62,7 @@
      g_free (media);
    }
  }
-@@ -2916,6 +2917,9 @@
+@@ -2918,6 +2919,9 @@
      } else if (strcmp (a, "LANGUAGE") == 0) {
        g_free (media->lang);
        media->lang = gst_m3u8_unquote (v);
@@ -80,5 +80,5 @@
    gboolean forced;
 +  gchar *characteristics;       /* CHARACTERISTICS: the comma-separated UTIs */
  
-   gint ref_count;               /* ATOMIC */
+   gatomicrefcount ref_count;
  };

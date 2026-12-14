@@ -103,7 +103,7 @@
    }
    qtdemux->offset = 0;
    gst_adapter_clear (qtdemux->adapter);
-@@ -2266,8 +2293,11 @@
+@@ -2267,8 +2294,11 @@
          GST_DEBUG_OBJECT (demux, "Not storing upstream newsegment, "
              "not in time format");
  
@@ -117,7 +117,7 @@
            GST_DEBUG_OBJECT (demux, "still starting, eating event");
            goto exit;
          }
-@@ -2350,6 +2380,19 @@
+@@ -2351,6 +2381,19 @@
              "set values to restart reading from a new atom");
          demux->neededbytes = 16;
          demux->todrop = 0;
@@ -137,7 +137,7 @@
        } else {
          gst_qtdemux_find_sample (demux, offset, TRUE, TRUE, &stream, &idx,
              NULL);
-@@ -4471,6 +4514,7 @@
+@@ -4539,6 +4582,7 @@
    gint64 base_offset, running_offset;
    guint32 frag_num;
    GstClockTime min_dts = GST_CLOCK_TIME_NONE;
@@ -145,7 +145,7 @@
  
    /* NOTE @stream ignored */
  
-@@ -4711,6 +4755,11 @@
+@@ -4813,6 +4857,11 @@
      if (stream->n_samples_moof && stream->duration_moof)
        stream->new_caps = TRUE;
  
@@ -157,7 +157,7 @@
    next:
      /* iterate all siblings */
      traf_node = qtdemux_tree_get_sibling_by_type (traf_node, FOURCC_traf);
-@@ -4762,6 +4811,25 @@
+@@ -4864,6 +4913,25 @@
  
    qtdemux->first_moof_already_parsed = TRUE;
  

@@ -1,6 +1,6 @@
 --- a/lib/http.c
 +++ b/lib/http.c
-@@ -796,6 +796,8 @@
+@@ -800,6 +800,8 @@
    return result;
  }
  
@@ -9,7 +9,7 @@
  CURLcode Curl_http_output_auth(struct Curl_easy *data,
                                 struct connectdata *conn,
                                 const char *request,
-@@ -809,6 +811,9 @@
+@@ -813,6 +815,9 @@
    struct auth *authproxy;
    const char *path_and_query = path;
    char *tmp_str = NULL;
@@ -19,7 +19,7 @@
  
    DEBUGASSERT(data);
    authhost = &data->state.authhost;
-@@ -833,7 +838,17 @@
+@@ -837,7 +842,17 @@
      goto out;
    }
  
@@ -38,7 +38,7 @@
      tmp_str = curl_maprintf("%s?%s", path, query);
      if(!tmp_str) {
        result = CURLE_OUT_OF_MEMORY;
-@@ -890,6 +905,7 @@
+@@ -894,6 +909,7 @@
      data->req.authneg = FALSE;
  
  out:

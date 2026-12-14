@@ -7,7 +7,7 @@ WORK=$(mktemp -d /tmp/webkit-library-isolation.XXXXXX)
 trap 'rm -rf "$WORK"' EXIT
 CC="$WK_SUPPORT/toolchain/build/clang/bin/clang"
 
-for spec in crypto:crypto:101 ssl:ssl:202 avcodec.62:avcodec:303; do
+for spec in crypto:crypto:101 ssl:ssl:202 avcodec.63:avcodec:303; do
     name=${spec%%:*}; rest=${spec#*:}; symbol=${rest%%:*}; value=${rest##*:}
     "$CC" --no-default-config -mmacosx-version-min=10.9 -dynamiclib "$HERE/library.c" \
         -DFIXTURE_SYMBOL=fixture_$symbol -DFIXTURE_VALUE=$value \
@@ -16,7 +16,7 @@ for spec in crypto:crypto:101 ssl:ssl:202 avcodec.62:avcodec:303; do
         -Wl,-current_version,255.0 -o "$WORK/lib$name.dylib" >> /tmp/wk_build.log 2>&1
 done
 "$CC" --no-default-config -mmacosx-version-min=10.9 -dynamiclib "$HERE/client.c" \
-    "$WORK/libcrypto.dylib" "$WORK/libssl.dylib" "$WORK/libavcodec.62.dylib" \
+    "$WORK/libcrypto.dylib" "$WORK/libssl.dylib" "$WORK/libavcodec.63.dylib" \
     -Wl,-rpath,"$WORK" -o "$WORK/client.dylib" >> /tmp/wk_build.log 2>&1
 "$CC" --no-default-config -mmacosx-version-min=10.9 "$HERE/host.c" \
     -o "$WORK/host" >> /tmp/wk_build.log 2>&1

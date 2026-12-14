@@ -1,13 +1,17 @@
 # adaptivedemux2 fetches over libsoup, which it dlopens, and refuses to register its elements
-# when libsoup cannot be loaded. Without libsoup, the download helper fetches every URI, file:
-# included, with the URI source element that handles it (webkitwebsrc in WebKit), reading what the element
+# when libsoup cannot be loaded. Without libsoup, the download helper fetches with the URI source
+# element that handles a URI (webkitwebsrc in WebKit), reading what the element
 # pushes: its http-headers event for status, redirect and headers, a BYTES seek for a range, an
 # error message or EOS for the end. The element's context requests go up through the demuxer.
 #
-# The URI-source backend resolves each URI through the host's URI mapper in its
-# loader context, so the host decides how every variant, segment, initialization map
-# and key loads. Non-HTTP responses use GFile transfer status semantics. The libsoup
-# backend keeps its GFile transfers and its manifest protocol requirements.
+# For each manifest the helper looks up the host's URI mapper in the demuxer's loader
+# context. With a mapper, every URI of the manifest, file: included, resolves through it,
+# so the host decides how every variant, segment, initialization map and key loads, and
+# the manifest may have any scheme. With no mapper the manifest and download scheme
+# requirements apply: a file: URI loads through GFile, for a local manifest only, and
+# http:, https: and data: URIs load through their URI source element. Non-HTTP responses
+# use GFile transfer status semantics. The libsoup backend keeps its GFile transfers and
+# its manifest and download scheme requirements.
 #
 # Applied by build_deps with patch -p1.
 --- a/ext/adaptivedemux2/downloadhelper.c
@@ -23,20 +27,24 @@
  struct DownloadHelper
  {
    GThread *transfer_thread;
-@@ -50,6 +54,12 @@
-   gchar *referer;
-   gchar *user_agent;
-   SoupCookieJar *cookie_jar;
+@@ -54,6 +58,16 @@
+   /* Only allow file:// downloads when the manifest itself is local.
+    * Protected by transfer_lock */
+   gboolean allow_file_uris;
 +
 +  /* Without libsoup, the URI source elements of element transfers fetch the
 +   * other URIs. Their context requests go up through the owner, and the tasks
 +   * whose element still exists are kept here */
 +  GstElement *owner;
 +  GPtrArray *element_transfers;
++
++  /* The host's transport URI mapping, looked up for each manifest. Protected
++   * by transfer_lock */
++  gchar *(*uri_mapper) (const gchar *);
  };
  
  struct DownloadHelperTransfer
-@@ -72,6 +82,20 @@
+@@ -76,6 +90,22 @@
      GFile *file;
    };
  
@@ -49,6 +57,8 @@
 +  gboolean element_done;
 +  GError *element_error;
 +  gint teardown_scheduled;
++  /* The URI the source element is made from */
++  gchar *transport_uri;
 +  /* The request's properties, set on the source element where it has them */
 +  GstStructure *extra_headers;
 +  gboolean compress;
@@ -57,7 +67,7 @@
    gboolean request_sent;
  
    /* Current read buffer */
-@@ -94,7 +118,10 @@
+@@ -98,7 +128,11 @@
      g_cond_clear (&transfer->cond);
  
    g_clear_object (&transfer->cancellable);
@@ -66,15 +76,14 @@
 +  if (transfer->extra_headers)
 +    gst_structure_free (transfer->extra_headers);
 +  g_free (transfer->user_agent);
++  g_free (transfer->transport_uri);
    g_free (transfer->read_buffer);
    g_free (transfer);
  }
-@@ -192,6 +219,511 @@
-       transfer_new_common (dh, request, blocking);
-   transfer->msg = msg;
+@@ -198,6 +232,481 @@
    return transfer_task_new_for_transfer (transfer);
-+}
-+
+ }
+ 
 +static GTask *
 +transfer_task_new_element (DownloadHelper * dh, DownloadRequest * request,
 +    gboolean blocking)
@@ -452,34 +461,6 @@
 +  return GST_BUS_DROP;
 +}
 +
-+/* The loader context supplies the host's transport URI mapping. */
-+static gchar *
-+element_transfer_uri (DownloadHelper * dh, const gchar * uri)
-+{
-+  GstContext *context = NULL;
-+  gchar *(*mapper) (const gchar *) = NULL;
-+  gchar *transport_uri;
-+
-+  if (dh->owner != NULL) {
-+    context = gst_element_get_context (dh->owner, "webkit.resource-loader");
-+    if (context == NULL) {
-+      gst_element_post_message (dh->owner,
-+          gst_message_new_need_context (GST_OBJECT_CAST (dh->owner),
-+              "webkit.resource-loader"));
-+      context = gst_element_get_context (dh->owner, "webkit.resource-loader");
-+    }
-+  }
-+  if (context != NULL) {
-+    const GValue *value = gst_structure_get_value (
-+        gst_context_get_structure (context), "uri-mapper");
-+    if (value != NULL)
-+      mapper = g_value_get_pointer (value);
-+  }
-+  transport_uri = mapper != NULL ? mapper (uri) : g_strdup (uri);
-+  gst_clear_context (&context);
-+  return transport_uri;
-+}
-+
 +/* Called on the transfer thread, without the transfer lock */
 +static gboolean
 +element_transfer_start_cb (gpointer user_data)
@@ -492,16 +473,14 @@
 +  GstPad *srcpad;
 +  GstBus *bus;
 +  GError *error = NULL;
-+  gchar *transport_uri;
 +
 +  if (g_cancellable_is_cancelled (transfer->cancellable)) {
 +    element_transfer_schedule_teardown (transfer_task);
 +    return G_SOURCE_REMOVE;
 +  }
 +
-+  transport_uri = element_transfer_uri (transfer->dh, request->uri);
-+  src = gst_element_make_from_uri (GST_URI_SRC, transport_uri, NULL, &error);
-+  g_free (transport_uri);
++  src = gst_element_make_from_uri (GST_URI_SRC, transfer->transport_uri, NULL,
++      &error);
 +  if (src == NULL)
 +    goto failed;
 +  gst_object_ref_sink (src);
@@ -578,10 +557,12 @@
 +  element_transfer_finish_locked (transfer_task, error);
 +  download_request_unlock (request);
 +  return G_SOURCE_REMOVE;
- }
-
++}
++
  static void
-@@ -808,6 +1340,12 @@
+ release_transfer_task_by_ref (GTask ** transfer_task)
+ {
+@@ -808,6 +1317,12 @@
        g_async_queue_new_full ((GDestroyNotify) g_object_unref);
    dh->transfer_requests_source = NULL;
  
@@ -594,40 +575,72 @@
    /* libsoup 3.0 (not 2.74 or 3.1) dispatches using a single source attached
     * when the session is created, so we need to ensure it matches here. */
    g_main_context_push_thread_default (dh->transfer_context);
-@@ -855,8 +1393,21 @@
+@@ -855,10 +1370,53 @@
  
    g_free (dh->referer);
    g_free (dh->user_agent);
 +  g_ptr_array_unref (dh->element_transfers);
  
    g_free (dh);
-+}
-+
+ }
+ 
++/* Looks up the host's transport URI mapping in the owner's loader context,
++ * which the application is asked for when the owner has none. Returns whether
++ * the host maps the URIs: its loader then decides how each URI a manifest
++ * names loads. The answer holds for the requests submitted until the next
++ * call */
 +gboolean
-+downloadhelper_uses_uri_sources (DownloadHelper * dh)
++downloadhelper_resolve_uri_mapper (DownloadHelper * dh)
 +{
-+  return dh->session == NULL;
++  GstContext *context = NULL;
++  gchar *(*mapper) (const gchar *) = NULL;
++
++  if (dh->session == NULL && dh->owner != NULL) {
++    context = gst_element_get_context (dh->owner, "webkit.resource-loader");
++    if (context == NULL) {
++      gst_element_post_message (dh->owner,
++          gst_message_new_need_context (GST_OBJECT_CAST (dh->owner),
++              "webkit.resource-loader"));
++      context = gst_element_get_context (dh->owner, "webkit.resource-loader");
++    }
++  }
++  if (context != NULL) {
++    const GValue *value =
++        gst_structure_get_value (gst_context_get_structure (context),
++        "uri-mapper");
++    if (value != NULL)
++      mapper = g_value_get_pointer (value);
++    gst_context_unref (context);
++  }
++
++  g_mutex_lock (&dh->transfer_lock);
++  dh->uri_mapper = mapper;
++  g_mutex_unlock (&dh->transfer_lock);
++
++  return mapper != NULL;
 +}
 +
 +void
 +downloadhelper_set_owner (DownloadHelper * dh, GstElement * owner)
 +{
 +  dh->owner = owner;
- }
-
++}
++
  void
-@@ -909,6 +1460,10 @@
-   SoupCookie *cookie_obj;
+ downloadhelper_set_allow_file_uris (DownloadHelper * dh, gboolean allow)
+ {
+@@ -948,6 +1506,10 @@
    CookieAddData *data;
    GSource *source;
-+
+ 
 +  /* Without libsoup, the URI source elements apply their own cookies */
 +  if (dh->session == NULL)
 +    return;
-
++
    soup_uri = gst_soup_uri_new (uri);
    if (soup_uri == NULL) {
-@@ -976,6 +1531,15 @@
+     GST_WARNING ("Couldn't parse cookie origin URI %s, ignoring cookie %s",
+@@ -1014,6 +1576,15 @@
    if (transfer->is_file_transfer) {
      g_file_read_async (transfer->file, G_PRIORITY_DEFAULT,
          transfer->cancellable, on_file_ready, transfer_task);
@@ -643,7 +656,7 @@
    } else {
      _soup_session_send_async (dh->session, transfer->msg, transfer->cancellable,
          on_request_sent, transfer_task);
-@@ -1044,6 +1608,7 @@
+@@ -1082,6 +1653,7 @@
  {
    int i;
    GThread *transfer_thread = NULL;
@@ -651,7 +664,7 @@
  
    GST_DEBUG ("Stopping DownloadHelper loop");
  
-@@ -1124,7 +1689,22 @@
+@@ -1166,7 +1738,22 @@
    }
  
    g_array_set_size (dh->active_transfers, 0);
@@ -674,17 +687,28 @@
  }
  
  gboolean
-@@ -1146,7 +1726,8 @@
-   /* Clear the state back to unsent */
-   request->state = DOWNLOAD_REQUEST_STATE_UNSENT;
+@@ -1177,9 +1764,18 @@
+   GTask *transfer_task = NULL;
+   gboolean blocking = (flags & DOWNLOAD_FLAG_BLOCKING) != 0;
+   gboolean is_file_uri = FALSE;
++  gchar *(*uri_mapper) (const gchar *);
++
++  g_mutex_lock (&dh->transfer_lock);
++  uri_mapper = dh->uri_mapper;
++  g_mutex_unlock (&dh->transfer_lock);
  
--  if (g_str_has_prefix (request->uri, "file://")) {
-+  /* Without libsoup, every URI is fetched by its URI source element */
-+  if (dh->session != NULL && g_str_has_prefix (request->uri, "file://")) {
-     if (flags & DOWNLOAD_FLAG_HEADERS_ONLY) {
-       /* FIXME: Implement fake header only requests for file URIs? */
-       GST_ERROR ("file:// URIs do not support header-only requests");
-@@ -1160,6 +1741,40 @@
+-  if (request->uri == NULL ||
+-      !downloadhelper_uri_scheme_allowed (dh, request->uri, &is_file_uri)) {
++  /* With the host's URI mapping, every URI is fetched by the URI source
++   * element the mapping names, whose loader decides what a manifest may
++   * load */
++  if (request->uri == NULL || (uri_mapper == NULL &&
++          !downloadhelper_uri_scheme_allowed (dh, request->uri,
++              &is_file_uri))) {
+     GST_ERROR ("Refusing to download URI with disallowed scheme: %s",
+         GST_STR_NULL (request->uri));
+     g_set_error (err, GST_URI_ERROR, GST_URI_ERROR_UNSUPPORTED_PROTOCOL,
+@@ -1215,6 +1811,42 @@
  
      transfer_task = transfer_task_new_file (dh, request, blocking);
      g_mutex_lock (&dh->transfer_lock);
@@ -710,6 +734,8 @@
 +      DownloadHelperTransfer *transfer = g_task_get_task_data (transfer_task);
 +      const gchar *request_referer = referer != NULL ? referer : dh->referer;
 +
++      transfer->transport_uri = uri_mapper != NULL ?
++          uri_mapper (request->uri) : g_strdup (request->uri);
 +      transfer->compress = (flags & DOWNLOAD_FLAG_COMPRESS) != 0;
 +      if (request_referer != NULL || (flags & DOWNLOAD_FLAG_FORCE_REFRESH)) {
 +        transfer->extra_headers = gst_structure_new_empty ("headers");
@@ -731,12 +757,12 @@
  
  void downloadhelper_free (DownloadHelper * dh);
  
-+gboolean downloadhelper_uses_uri_sources (DownloadHelper * dh);
++gboolean downloadhelper_resolve_uri_mapper (DownloadHelper * dh);
 +
 +void downloadhelper_set_owner (DownloadHelper * dh, GstElement * owner);
+ void downloadhelper_set_allow_file_uris (DownloadHelper * dh, gboolean allow);
  void downloadhelper_set_referer (DownloadHelper * dh, const gchar *referer);
  void downloadhelper_set_user_agent (DownloadHelper * dh, const gchar *user_agent);
- void downloadhelper_add_cookie (DownloadHelper * dh, const gchar *uri,
 --- a/ext/adaptivedemux2/gstadaptivedemux.c
 +++ b/ext/adaptivedemux2/gstadaptivedemux.c
 @@ -612,6 +612,7 @@
@@ -747,12 +773,30 @@
    demux->priv->segment_seqnum = gst_util_seqnum_next ();
    demux->have_group_id = FALSE;
    demux->group_id = G_MAXUINT;
-@@ -1058,7 +1059,8 @@
+@@ -1032,6 +1033,7 @@
+   GstAdaptiveDemuxClass *demux_class;
+   GstQuery *query;
+   gboolean query_res;
++  gboolean host_maps_uris;
+   gboolean ret = TRUE;
+   gsize available;
+   GstBuffer *manifest_buffer;
+@@ -1047,6 +1049,9 @@
+ 
+   GST_DEBUG_OBJECT (demux, "Got EOS on the sink pad: manifest fetched");
+ 
++  /* A host that maps the URIs loads this manifest's resources itself */
++  host_maps_uris = downloadhelper_resolve_uri_mapper (demux->download_helper);
++
+   /* Need to get the URI to use it as a base to generate the fragment's
+    * uris */
+   query = gst_query_new_uri ();
+@@ -1071,7 +1076,8 @@
      GST_DEBUG_OBJECT (demux, "Fetched manifest at URI: %s (base: %s)",
          demux->manifest_uri, GST_STR_NULL (demux->manifest_base_uri));
-
+ 
 -    if (!g_str_has_prefix (demux->manifest_uri, "data:")
-+    if (!downloadhelper_uses_uri_sources (demux->download_helper)
++    if (!host_maps_uris
 +        && !g_str_has_prefix (demux->manifest_uri, "data:")
          && !g_str_has_prefix (demux->manifest_uri, "http://")
          && !g_str_has_prefix (demux->manifest_uri, "https://")

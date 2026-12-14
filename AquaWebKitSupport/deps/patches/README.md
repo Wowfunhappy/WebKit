@@ -9,14 +9,14 @@ over-strict behavior in GStreamer's **own** source — never a workaround that b
 
 ## glib-macos-deployment-target.patch
 
-**Target:** `glib-2.90.1`, `meson.build`
+**Target:** `glib-2.90.2`, `meson.build`
 **Applied to:** GLib (libglib, libgobject, libgio, libgmodule, libgthread, libgirepository)
 
 GLib's meson build stops with "GLib requires macOS 10.13 or later" when the deployment target is lower (GLib issue #3441). This runtime deploys to 10.9, so the patch removes that check. What GLib calls that 10.9 lacks is defined by the gap archive build_deps.sh force-loads into every media library: `openat`, `fstatat`, `fdopendir`, `faccessat` and `utimensat`, which GLib imports weakly from libSystem, and `LSCopyApplicationURLsForBundleIdentifier` and `LSCopyDefaultApplicationURLForContentType`, which gosxappinfo calls (`polyfill/polyfills/shared/launchservices.c` builds them on 10.9's LaunchServices). The undefined-references step at the end of build_deps.sh fails the build if any import of the deployed runtime has no definition on 10.9.
 
 ## gstreamer-multiqueue-ready-pad-activation.patch
 
-**Target:** GStreamer 1.28.7, `plugins/elements/gstmultiqueue.c`
+**Target:** GStreamer 1.28.10, `plugins/elements/gstmultiqueue.c`
 
 A requested multiqueue pad activates and starts a streaming task only when the
 target state is PAUSED or PLAYING. This follows GStreamer's
@@ -37,7 +37,7 @@ track-announcement window through decodebin3's normal input path 1000 times.
 
 ## gst-plugins-base-decodebin3-slot-lock-order.patch
 
-**Target:** gst-plugins-base 1.28.7, `gst/playback/gstdecodebin3.c`
+**Target:** gst-plugins-base 1.28.10, `gst/playback/gstdecodebin3.c`
 
 Input-side slot allocation takes multiqueue's state lock before decodebin's
 selection lock. Multiqueue's PAUSED-to-READY transition owns its state lock while
@@ -53,13 +53,13 @@ and retains the existing drained-slot removal.
 
 ## gstreamer-pad-push-probe-deactivation.patch
 
-**Target:** GStreamer 1.28.7, `gst/gstpad.c` and `tests/check/gst/gstpad.c`
+**Target:** GStreamer 1.28.10, `gst/gstpad.c` and `tests/check/gst/gstpad.c`
 
 This is upstream commit
 [df4a8353acda5b08f80a6ccfecb747ab4e8d5589](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/commit/df4a8353acda5b08f80a6ccfecb747ab4e8d5589),
-from open MR !12859 for issue #4138, including its tests. The commit is retained
-verbatim after the provenance header and applies to 1.28.7 without fuzz; the
-recipe uses `-p3` for its monorepo paths.
+from open MR !12859 for issue #4138, including its tests. The commit follows
+the provenance header with its hunks positioned for 1.28.10; the recipe uses
+`-p3` for its monorepo paths.
 
 `gst_pad_push_data()` rechecks flushing after each of its three sticky-event
 checks. Sticky-event handling and probe callbacks release the pad object lock,
@@ -75,7 +75,7 @@ teardown cases.
 
 ## gst-plugins-bad-vtenc-h264-profile-caps.patch
 
-**Target:** gst-plugins-bad 1.28.7, `sys/applemedia/vtenc.c`
+**Target:** gst-plugins-bad 1.28.10, `sys/applemedia/vtenc.c`
 
 The H.264 source template lists Main, Baseline, constrained Baseline and High, matching vtenc's VideoToolbox profile mappings. The native compression session's supported-value list contains Baseline, Main and High families; constrained Baseline uses the Baseline mapping. High 10, High 4:2:2 and High 4:4:4 are distinct profiles, so prefix matching them to High overstates support. WebKit's registry scanner queries these templates before creating an encoder. Main is first in the list to preserve the unconstrained encoder default.
 
@@ -85,7 +85,7 @@ For constrained-Baseline requests, output caps preserve the native SPS constrain
 
 ## gst-plugins-bad-vtdec-h264-reorder-bound.patch
 
-**Target:** gst-plugins-bad 1.28.7, `sys/applemedia/vtdec.c`
+**Target:** gst-plugins-bad 1.28.10, `sys/applemedia/vtdec.c`
 
 The VideoToolbox adapter's output queue uses the SPS reorder bound, as WebKit's
 Apple `ComputeH264ReorderSizeFromSPS` does. Reference-frame storage and output
@@ -101,7 +101,7 @@ without EOS and presentation ordering for the upstream B-frame fixture.
 
 ## gst-plugins-bad-vtdec-hw-hardware-caps-probe.patch
 
-**Target:** `gst-plugins-bad-1.28.7`, `sys/applemedia/vtdec.c`
+**Target:** `gst-plugins-bad-1.28.10`, `sys/applemedia/vtdec.c`
 **Applied to:** libgstapplemedia (vtdec_hw)
 
 `vtdec_hw` (rank primary+1, above `avdec_h264`) inherits `vtdec`'s sink pad template, which advertises every codec whether or not the machine can hardware-decode it. On a machine with no hardware decoder for the codec (any VM; H.264-only-era Macs asked for HEVC), `VTDecompressionSessionCreate(RequireHardware)` fails with **-8973** (10.9's legacy spelling of `kVTCouldNotFindVideoDecoderErr`).
@@ -112,7 +112,7 @@ The patch gives `vtdec_hw` its own sink template carrying only the codecs a `Req
 
 ## gst-plugins-bad-vtdec-109-sink-template-codecs.patch
 
-**Target:** `gst-plugins-bad-1.28.7`, `sys/applemedia/vtdec.c`
+**Target:** `gst-plugins-bad-1.28.10`, `sys/applemedia/vtdec.c`
 **Applied to:** libgstapplemedia (vtdec, vtdec_hw)
 
 vtdec's static sink template advertises VP9, AV1 and HEVC, and the template is what the registry serves to capability queries — WebKit's `GStreamerRegistryScanner` answers `MediaSource.isTypeSupported`, `canPlayType` and MediaCapabilities from factory templates, never from an instantiated element, and `PlatformMediaEngineConfigurationFactoryGStreamer` reports `powerEfficient` straight from the matched factory's `Hardware` klass.
@@ -123,7 +123,7 @@ With the template claiming what the machine then denies, the scanner reported de
 
 ## gst-plugins-bad-vtenc-hardware-encoder-probe.patch
 
-**Target:** `gst-plugins-bad-1.28.7`, `sys/applemedia/vtenc.c`
+**Target:** `gst-plugins-bad-1.28.10`, `sys/applemedia/vtenc.c`
 **Applied to:** libgstapplemedia (every vtenc element)
 
 `gst_vtenc_register()` registers an element per codec whether or not this machine's VideoToolbox has an encoder for it, and a registered factory is what capability queries are answered from — `GStreamerRegistryScanner` reads encoder support off factory templates, never off an instantiated element, and reports `powerEfficient` from the matched factory's `Hardware` klass. Two codecs the registry claims cannot be backed here:
@@ -137,7 +137,7 @@ H.265 still decodes through `avdec_h265`; `h265parse` and `rtph265pay/depay` are
 
 ## gst-plugins-bad-vtenc-drain-queued-frames.patch
 
-**Target:** `gst-plugins-bad-1.28.7`, `sys/applemedia/vtenc.c`, `sys/applemedia/vtenc.h`
+**Target:** `gst-plugins-bad-1.28.10`, `sys/applemedia/vtenc.c`, `sys/applemedia/vtenc.h`
 **Applied to:** libgstapplemedia (every vtenc element)
 
 `gst_vtenc_drain_encoder()` runs `VTCompressionSessionCompleteFrames()`, whose output callbacks queue the remaining frames for the output loop, and then calls `gst_vtenc_pause_output_loop()` under the comment "This will only pause after all frames are out". `gst_pad_pause_task()` stops the `GstTask` before its next iteration, so a frame queued after the loop's last pass stays in `output_queue`: a drain (EOS, caps change) loses it, and a flush leaves it to be pushed after `FLUSH_STOP`, ahead of the next segment. 10.9's H.264 encoder refuses `kVTCompressionPropertyKey_RealTime` and holds about nine frames, all of which `CompleteFrames` delivers just before the pause.
@@ -148,7 +148,7 @@ Measured deterministically with a throwaway build whose loop sleeps at two point
 
 ## gst-plugins-bad-fdkaacdec-output-delay-and-clipping.patch
 
-**Target:** gst-plugins-bad 1.28.7, `ext/fdkaac/gstfdkaacdec.{c,h}`
+**Target:** gst-plugins-bad 1.28.10, `ext/fdkaac/gstfdkaacdec.{c,h}`
 
 FDK AAC returns each frame's samples `CStreamInfo.outputDelay` samples after the frame that
 carried them, and fdkaacdec finishes every frame with the decoder's latest output, so its audio
@@ -187,45 +187,32 @@ AudioToolbox lands too (ADTS through `afconvert`: 2048 LC, 4095 HE v1, 6143 HE v
 
 ## gst-libav-register-libdav1d.patch
 
-**Target:** `gst-libav-1.28.7`, `ext/libav/gstavviddec.c`
+**Target:** `gst-libav-1.28.10`, `ext/libav/gstavviddec.c`
 **Applied to:** libgstlibav
 
 gst-libav's decoder registration skips every FFmpeg decoder whose name starts with `lib`, on the stated premise that "we have native gstreamer plugins for all of those libraries anyway". This runtime has no native AV1 decoder for that rule to point at: gst-plugins-bad 1.28 carries no dav1d wrapper (`dav1ddec` lives in gst-plugins-rs, which is not part of this build), its `ext/aom` needs a libaom this build does not vendor, and FFmpeg's native `av1` decoder is hardware-only (gst-libav skips it by name for exactly that reason). The FFmpeg built here links dav1d (`--enable-libdav1d`), so the wrapper codec is present and fully functional software decode. The patch admits `libdav1d` through the external-library skip, registering `avdec_libdav1d` (rank marginal, like the other avdec video decoders) — the runtime's AV1 decoder for `<video>`, MSE and WebCodecs.
 
 ## gst-libav-avviddec-clear-decode-only-on-copied-output.patch
 
-**Target:** `gst-libav-1.28.7`, `ext/libav/gstavviddec.c`
+**Target:** `gst-libav-1.28.10`, `ext/libav/gstavviddec.c`
 **Applied to:** libgstlibav (`avdec_libdav1d`, and any other decoder that allocates its own frames)
 
 `gst_ffmpegviddec_handle_frame()` flags every incoming `GstVideoCodecFrame` `GST_VIDEO_CODEC_FRAME_FLAG_DECODE_ONLY` — "treat frame as void until a buffer is requested for it" — and `gst_ffmpegviddec_get_buffer2()` is the only place that clears it. libavcodec calls `AVCodecContext.get_buffer2` only for decoders that allocate through `ff_get_buffer()`; `ff_libdav1d_decoder` declares no `AV_CODEC_CAP_DR1` and serves dav1d's picture allocator from its own `av_buffer_pool` (`libdav1d_picture_allocator()` in `libavcodec/libdav1d.c`), so for `avdec_libdav1d` the callback never runs. `gst_ffmpegviddec_video_frame()` finds the frame has no direct-rendered buffer and takes its own fallback — `get_output_buffer()` allocates from the decoder's pool and copies the picture in — but the frame still carries the flag, and `gst_video_decoder_finish_frame()` drops it on `!frame->output_buffer || GST_VIDEO_CODEC_FRAME_IS_DECODE_ONLY (frame)`. Every frame is discarded, so the element emits nothing, never prerolls, and errors "No valid frames decoded before end of stream" at EOS. In a page that is a `<video>` spinning forever at `readyState 0` with `networkState 2` and no `error` — every AV1 stream, whatever the container.
 
-The patch clears the flag once that fallback has produced the buffer. This is the transition `get_buffer2()` already performs, unconditionally, for every DR1 decoder, so it gives decoders that allocate their own frames the same behavior rather than a new one; on the direct-rendering path the clear is idempotent. `GST_FFMPEG_VIDEO_CODEC_FRAME_FLAG_ALLOCATED`, which `get_buffer2()` sets alongside, is deliberately not mirrored: its readers are the ghost-frame sweep further down (which tests `DECODE_ONLY`) and the input-frame unset after it, neither of which consults it on this path.
+The patch clears the flag once that fallback has produced the buffer, unless the frame's input buffer carries `GST_BUFFER_FLAG_DECODE_ONLY`. This is the transition `get_buffer2()` already performs for every DR1 decoder, so it gives decoders that allocate their own frames the same behavior rather than a new one; on the direct-rendering path the clear is idempotent. `GST_FFMPEG_VIDEO_CODEC_FRAME_FLAG_ALLOCATED`, which `get_buffer2()` sets alongside, is deliberately not mirrored: its readers are the ghost-frame sweep further down (which tests `DECODE_ONLY`) and the input-frame unset after it, neither of which consults it on this path.
 
 Upstream master is byte-identical here. The path is unreachable upstream because the `lib*` skip that `gst-libav-register-libdav1d.patch` opens never registers a non-DR1 wrapper decoder in the first place.
 
-## libheif-ffmpeg-decoder-input-padding.patch
+## gst-libav-avviddec-ghost-sweep-spares-held-frames.patch
 
-**Target:** `libheif-1.23.5`, `libheif/plugins/decoder_ffmpeg.cc`
-**Applied to:** libheif.a (HEIFImageDecoder's FFmpeg backend)
+**Target:** `gst-libav-1.28.10`, `ext/libav/gstavviddec.c`
+**Applied to:** libgstlibav (every avdec_* video decoder)
 
-libavcodec requires the buffers it parses to be followed by `AV_INPUT_BUFFER_PADDING_SIZE` (64) readable, zeroed bytes: `av_parser_parse2()` documents `buf_size` as the size "without the padding. I.e. the full buffer size is assumed to be buf_size + AV_INPUT_BUFFER_PADDING_SIZE". The HEVC parser relies on it. `parse_nal_units()` splits with `H2645_FLAG_SMALL_PADDING`, and for a NAL unit with no emulation-prevention bytes `ff_h2645_extract_rbsp()` points the NAL straight at the caller's buffer instead of copying it, so the bit reader that parses the parameter sets and slice headers reads past the end of the payload into that padding.
-
-libheif's FFmpeg backend queues each coded item as a `std::vector` holding exactly its Annex-B payload and passes `data()` and `size()` to `av_parser_parse2()` with nothing after it. The parser therefore reads beyond the heap allocation. Measured with the decode harness in `tests/image-decoders/heif`: 63 mutated HEIC files fault inside libavcodec under libgmalloc, and every one decodes, or fails cleanly, once reads past the end of an allocation are allowed (`MALLOC_ALLOW_READS`). Without guard pages the parser reads whatever memory follows the vector.
-
-The patch keeps the payload length in the packet and appends the 64 zero bytes to its storage. The same function also shrank the packet *queue* by the number of bytes a partial parse consumed (`input_data.resize(input_data.size() - n_bytes_consumed)`) where it meant to shrink the packet. The patch drops the consumed prefix from the packet instead.
-
-## ffmpeg-hevc-alpha-videotoolbox-vps.patch
-
-**Target:** `ffmpeg-8.1.3`, `libavcodec/hevc/ps.c`
-**Applied to:** libavcodec (the `hevc` decoder, gst-libav's avdec_h265)
-
-Upstream FFmpeg commit `eedf8f0165fe` (Zhao Zhili, 2026-03-05, "avcodec/hevc: workaround hevc-alpha videos generated by VideoToolbox", FFmpeg ticket #22384), carried verbatim: it postdates the 8.1 branch and is in no release tarball.
-
-HEVC with an alpha channel is one `hvc1` track whose every sample holds a base-layer NAL (`nuh_layer_id` 0) followed by an alpha-layer NAL (`nuh_layer_id` 1), each layer with its own SPS/PPS, described by an Annex F `vps_extension` (Apple's "HEVC Video with Alpha Interoperability Profile"; apple.com's hero animations, Final Cut and AVFoundation exports). libavcodec 62's `decode_vps_ext()` parses that extension for the two-layer case and `ff_hevc_is_alpha_video()` drives decoding of the alpha layer into the frame's fourth plane. The VPS extension VideoToolbox writes does not follow the syntax after the output-layer-set loop: the bits where `vps_num_rep_formats_minus1` belongs read as a value the parser cannot take, and it returned `AVERROR_INVALIDDATA`, which discards the whole VPS — `VPS 0 does not exist`, then every SPS and PPS is refused, and the stream decodes **zero frames**. The commit returns `AVERROR_PATCHWELCOME` there instead, and on that path keeps the alpha-layer topology already parsed (two layers, the alpha `nuh_layer_id`, the auxiliary scalability type) rather than falling back to a single layer; for an alpha layer with no dependency on the base layer it also sets `poc_lsb_not_present`, because these encoders write IDR alpha slices without `pic_order_cnt_lsb`. Measured on apple.com's `hero/medium.mov` with the `ffmpeg` tool: all 150 frames decode as `yuva420p`, with per-frame alpha planes of roughly a third transparent, a third opaque and a third partial.
+`gst_ffmpegviddec_handle_frame` flags every incoming frame decode-only until FFmpeg requests a buffer for it, and `gst_ffmpegviddec_video_frame` ends by discarding the "ghost" frames: decode-only frames that precede the output frame in decoding order. `gst_ffmpegviddec_get_buffer2` keeps the flag on a frame whose input buffer carries `GST_BUFFER_FLAG_DECODE_ONLY`, which WebKit's MSE source sets on every frame between the preceding key frame and a seek target. An H.264 P frame in that range has its buffer and waits in FFmpeg behind the B frames that reference it; the sweep takes it for a ghost and releases it, its own output then matches no frame in the decoder's list, every later decode-only frame is swept with it, and the next `get_buffer2` fails ("Couldn't get codec frame", then "Failed to send data for decoding"). The sweep discards a frame only while it has no codec frame data, the record `gst_ffmpegviddec_video_frame_take_frame` attaches when `get_buffer2` hands the frame to its picture; a frame a picture holds is released when the last such picture is freed. `LayoutTests/fast/canvas/webgl/texImage2D-mse-flipY-false.html` (an MSE seek into the middle of a group of pictures) covers it.
 
 ## gst-libav-avviddec-select-first-software-format.patch
 
-**Target:** `gst-libav-1.28.7`, `ext/libav/gstavviddec.c`, `ext/libav/gstavcodecmap.c`
+**Target:** `gst-libav-1.28.10`, `ext/libav/gstavviddec.c`, `ext/libav/gstavcodecmap.c`
 **Applied to:** libgstlibav (every avdec_* video decoder)
 
 libavcodec hands the output pixel format choice to the caller through `AVCodecContext.get_format`, offering the formats it can produce for the stream: hardware-accelerated ones first, software ones last, and when a decoder can produce a richer software format it lists that ahead of the plain one — the hevc decoder offers `yuva420p` before `yuv420p` for a stream carrying an alpha layer and decodes that layer **only if the caller selects the alpha format**. avviddec installs no `get_format`, so the choice falls to `avcodec_default_get_format()`, which returns the *last* software format. The alpha layer is therefore never decoded and the stream comes out as opaque I420 with the background the base layer encodes, and because the element succeeded, a page's `<source>` fallback to a VP9-alpha WebM never engages.
@@ -238,7 +225,7 @@ The A420 frames then take the same path as VP9-with-alpha WebM: gst-libav maps `
 
 ## gst-plugins-base-urisourcebin-reset-parsebin-on-caps-change.patch
 
-**Target:** `gst-plugins-base-1.28.7`, `gst/playback/gsturisourcebin.c`
+**Target:** `gst-plugins-base-1.28.10`, `gst/playback/gsturisourcebin.c`
 **Applied to:** libgstplayback (urisourcebin)
 
 A stream whose media type changes mid-play stops at the change. The case that reaches users is an MSE SourceBuffer handed a clear period and then an encrypted one — what server-side ad insertion produces, and what CBS and Netflix serve. The clear period leaves parsebin holding an `h264parse` chain; the encrypted period arrives as `application/x-cenc`, which that chain cannot take, so the caps event is refused and the next `gst_pad_push` answers **not-negotiated**. WebKit surfaces that as `MEDIA_ERR_DECODE` ("Failed to push buffer") and the video never resumes, while the audio branch — whose decryptor was plugged for the same reason — leaves the pipeline unable to preroll, so a seek across the boundary never completes either.
@@ -247,20 +234,9 @@ decodebin3 already answers this for the parsebin *it* owns: on a caps event its 
 
 The patch gives urisourcebin the same reset, driven from the pad feeding parsebin rather than from parsebin's own sink: the reset deactivates that sink pad, so a probe holding its stream lock would deadlock, which is also why decodebin3 performs the reset from its ghost sink. parsebin answers accept-caps from its current chain (`gst_parse_chain_accept_caps`), and with no chain built yet the query falls through to the pad template and accepts, so the first caps of a stream never trigger a reset. The reset holds parsebin's own state lock, so a parent state change that reaches parsebin waits for it to finish; it takes no lock a downward state change holds while it stops the feeding element's task.
 
-## gst-plugins-base-urisourcebin-parsebin-state-lock.patch
-
-**Target:** `gst-plugins-base-1.28.7`, `gst/playback/gsturisourcebin.c`
-**Applied to:** libgstplayback (urisourcebin)
-
-`setup_parsebin_for_slot()` runs from typefind's `have-type` signal. In pull mode the signal comes from `gst_type_find_element_loop()`, so the callback owns typefind's sink-pad stream lock, and its `gst_element_sync_state_with_parent()` on the new parsebin waits for parsebin's state lock. `gst_bin_element_set_state()` takes a child's state lock before it checks the child's locked flag, so a concurrent parent transition can hold parsebin's state lock, activate typefind's source pad in pull mode, and wait in `gst_pad_pause_task()` for that stream lock.
-
-The patch takes parsebin's state lock before clearing its locked flag and releases it after the sync, so a parent transition either finds parsebin still locked and skips it, or waits until the sync has finished. The lock is recursive and `gst_element_sync_state_with_parent()` already takes it at this point, so the lock order is upstream's. urisourcebin's own state lock is not taken from the streaming thread, so teardown, which joins typefind's task while holding it, is unaffected.
-
-This is upstream issue #4472. GStreamer 1.28.8 and `main` (fetched 2026-10-19) carry the same code; the open upstream MR !10539 instead takes urisourcebin's state lock in the callback, which deadlocks against a downward state change that holds it while stopping typefind's task.
-
 ## gst-plugins-base-audiodecoder-reset-subframe-samples.patch
 
-**Target:** gst-plugins-base 1.28.7, `gst-libs/gst/audio/gstaudiodecoder.c`
+**Target:** gst-plugins-base 1.28.10, `gst-libs/gst/audio/gstaudiodecoder.c`
 
 `subframe_samples` counts the samples pushed with `gst_audio_decoder_finish_subframe()` for the
 current input frame, and returns to 0 only when that frame finishes. `gst_audio_decoder_reset()`
@@ -273,7 +249,7 @@ the count with the frames it belongs to.
 
 ## gst-plugins-base-audiodecoder-queued-gap-ownership.patch
 
-**Target:** gst-plugins-base 1.28.7, `gst-libs/gst/audio/gstaudiodecoder.c` (unchanged on GStreamer main)
+**Target:** gst-plugins-base 1.28.10, `gst-libs/gst/audio/gstaudiodecoder.c` (unchanged on GStreamer main)
 
 `gst_audio_decoder_handle_gap()` queues a GAP that arrives while a frame is only partly pushed as
 subframes (`subframe_samples != 0`), so it goes out after that frame's data. It appends the event to
@@ -287,7 +263,7 @@ handed over, as it does for the SEGMENT and other serialized events the same fun
 
 ## gst-plugins-base-decodebin3-keep-unblocked-eos-stream.patch
 
-**Target:** gst-plugins-base 1.28.7, `gst/playback/gstdecodebin3.c`
+**Target:** gst-plugins-base 1.28.10, `gst/playback/gstdecodebin3.c`
 
 decodebin3 holds each input stream until some input of the same collection sees its first buffer,
 then `gst_decodebin_input_unblock_streams()` unblocks them all and removes any that has reached EOS,
@@ -302,20 +278,20 @@ which has delivered nothing, is removed.
 
 ## gst-plugins-base-decodebin3-output-target-eos.patch
 
-**Target:** gst-plugins-base 1.28.7, `gst/playback/gstdecodebin3.c`
+**Target:** gst-plugins-base 1.28.10, `gst/playback/gstdecodebin3.c`
 
 `decode_pad_set_target` copies its target's sticky events to the output's ghost pad. decodebin3 sets up an output on a caps event, and such an event can still be pending when EOS reaches the multiqueue pad. A copied EOS marks the ghost pad EOS, which refuses the caps, so they never reach the pad the relink checks against, and `check_sticky` restarts without end on the multiqueue thread. The copy leaves EOS out, as EOS follows through the pad itself.
 
 ## gst-plugins-base-video-format-2bit-alpha.patch
 
-**Target:** gst-plugins-base 1.28.7, `gst-libs/gst/video/video-format.c`
+**Target:** gst-plugins-base 1.28.10, `gst-libs/gst/video/video-format.c`
 **Applied to:** libgstvideo (every converter and unpacker)
 
 `unpack_Y410`, `unpack_bgr10a2_le` and `unpack_rgb10a2_le` widen their 2-bit alpha to the 16-bit unpack range with `A = a2 << 14; A |= A >> 10`, the bit replication those functions use for their 10-bit channels. For two bits it fills only the top bits: fully opaque (3) unpacks as 0xC030, which every 8-bit output keeps as 192, so a Y410 frame converted to BGRA composites at 0.75 alpha. The patch scales the two bits across the full range (`a2 * 0x5555`: 0, 0x5555, 0xAAAA, 0xFFFF), as the 10-bit and 12-bit alpha unpacks already do for their maxima. Packing back keeps the top two bits, so a round trip is unchanged.
 
 ## gst-plugins-good-qtdemux-heif-image-sequence.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `gst/isomp4/qtdemux.c`, `gst/isomp4/fourcc.h`
+**Target:** `gst-plugins-good-1.28.10`, `gst/isomp4/qtdemux.c`, `gst/isomp4/fourcc.h`
 **Applied to:** libgstisomp4 (qtdemux)
 
 An ISO/IEC 23008-12 image sequence - the `.heics` an animated HEIC is - is an ISO-BMFF file with an ordinary `moov`/`trak`/`stbl`, a `VideoMediaHeaderBox` in its `minf` and an `hvc1` VisualSampleEntry in its `stsd`. The one thing that is not a video track's is the media handler in `hdlr`, which clause 7 of that standard sets to `pict`. `qtdemux_parse_trak` reads the handler into `stream->subtype`, and every branch that builds a pad, reads the sample table and produces caps tests it against `vide`, so both of WebKit's test sequences (`LayoutTests/fast/images/resources/sticker.heics`, `sea_animation.heics`) end at `gst_qtdemux_post_no_playable_stream_error`: "This file contains no playable streams". Nothing else about the file is unusual - rewriting the four handler bytes to `vide` and leaving the rest untouched decodes all 96 and all 120 frames through `qtdemux ! h265parse ! avdec_h265`.
@@ -324,7 +300,7 @@ The patch reads the handler as `vide` when it is `pict` and the file declares th
 
 ## gst-plugins-good-qtdemux-push-mode-segment-seek.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `gst/isomp4/qtdemux.c`, applied after `gst-plugins-good-qtdemux-heif-image-sequence.patch`
+**Target:** `gst-plugins-good-1.28.10`, `gst/isomp4/qtdemux.c`, applied after `gst-plugins-good-qtdemux-heif-image-sequence.patch`
 **Applied to:** libgstisomp4 (qtdemux)
 
 A segment seek (`GST_SEEK_FLAG_SEGMENT`) asks the pipeline to post `SEGMENT_DONE` instead of EOS when playback of the requested TIME segment has been delivered; an application loops seamlessly by answering it with a non-flushing segment seek. In pull mode `qtdemux` performs the segment itself: it posts `SEGMENT_START`, and its loop posts a TIME `SEGMENT_DONE` when it has pushed the segment's last sample. In push mode, `gst_qtdemux_do_push_seek` converts the seek into a BYTES seek on its upstream element and passes the flags through unchanged, so the source performs a BYTES segment and posts a BYTES `SEGMENT_DONE` when it has pushed the last byte - which says the download completed, not that the segment's samples reached the demuxer's outputs. `GstBin` aggregates segment messages by poster, and that is the only one it sees. Measured with a byte-seekable `GstPushSrc` (WebKit's source element is one): a looping pipeline gets `SEGMENT_DONE (bytes)` from the source; behind `queue2` a fast response posts it while the start of the file is still playing, and an application restarts the loop from there.
@@ -333,7 +309,7 @@ The upstream BYTES seek retains `GST_SEEK_FLAG_SEGMENT`, and its answering segme
 
 ## gst-plugins-good-qtdemux-push-mode-fragmented-seek.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `gst/isomp4/qtdemux.c`, `gst/isomp4/qtdemux.h`, applied after `gst-plugins-good-qtdemux-push-mode-segment-seek.patch`
+**Target:** `gst-plugins-good-1.28.10`, `gst/isomp4/qtdemux.c`, `gst/isomp4/qtdemux.h`, applied after `gst-plugins-good-qtdemux-push-mode-segment-seek.patch`
 **Applied to:** libgstisomp4 (qtdemux)
 
 In push mode a fragmented file has a sample table only for the fragment being demuxed: `qtdemux_parse_moof` drops the previous fragment's samples, and the `mfra` index that pull mode seeks with lies at the end of the file, where a push-mode demuxer has not read it. `gst_qtdemux_handle_src_event` therefore refuses every TIME seek on a fragmented file whose upstream works in BYTES ("ignoring seek in push mode in current state", gstreamer#2801), and a progressive fMP4 `<video loop>` stops at its end: the loop seek fails. CNN's homepage loops are such files (`moov` with `mvex`, then `moof`/`mdat` pairs, no `sidx`).
@@ -342,28 +318,28 @@ The demuxer records the start time (the earliest sample decode time across its `
 
 ## gst-plugins-good-flvdemux-push-mode-segment-seek.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `gst/flv/gstflvdemux.c`
+**Target:** `gst-plugins-good-1.28.10`, `gst/flv/gstflvdemux.c`
 **Applied to:** libgstflv (flvdemux)
 
 The demuxer posts TIME segment start and completion messages alongside its byte-seekable source's messages, retaining the source's segment flag; the start is posted before the upstream byte seek is pushed, so `GstBin` holds the demuxer's segment open across the source's own start/done pair and reports one completion per seek. It consumes trailing tags through the source's completion event and aligns its segment position as the pull loop does. `GstBin` aggregates both participants before reporting completion. The translated byte seek owns a separate event and carries the original seek's sequence number; the original remains owned by the TIME-seek handler. The normal MP4/FLV regression in `tests/media-segment-loop.sh` verifies complete non-flushing loops.
 
 ## gst-plugins-good-matroska-webm-partitions.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `gst/matroska/matroska-read-common.c`
+**Target:** `gst-plugins-good-1.28.10`, `gst/matroska/matroska-read-common.c`
 **Applied to:** libgstmatroska (matroskademux)
 
 A partitioned encrypted block (WebM Encryption, 4.6) carries n partition offsets dividing the frame into n + 1 alternating sections, the first clear. With no partitions the frame is one clear section, as Chromium's `ExtractSubsamples` (`media/formats/webm/webm_crypto_helpers.cc`) reads it; a pair of empty sections stays malformed, as it is there. The protection meta's subsample layout gives a clear section 16 bits, so a longer one is written as leading `{65535, 0}` entries ahead of the entry pairing the remainder with the next encrypted section, and the subsample count is the number of entries written. Google's Widevine AV1 test stream (`wvmedia/2019/cenc/av1/24/webm/llama_av1_480p_400.webm`) has 195 zero-partition blocks.
 
 ## gst-plugins-good-matroska-webm-protection-context.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `gst/matroska/matroska-demux.c`
+**Target:** `gst-plugins-good-1.28.10`, `gst/matroska/matroska-demux.c`
 **Applied to:** libgstmatroska (matroskademux)
 
 When a track's ContentEncodings make it `application/x-webm-enc`, the demuxer requests the `drm-preferred-decryption-system-id` context as qtdemux does in `gst_qtdemux_request_protection_context()`: a context query upstream, then a `need-context` message on the bus, each carrying `track-id`, `available-stream-encryption-systems` (the unspecified system, filtered by available decryptors) and `stream-encryption-events` (the track's queued protection events, which hold its ContentEncKeyIDs). An application learns a WebM stream's initialization data from that request, as it does an MP4 stream's; WebKit's regular playback raises the media element's `encrypted` event from it.
 
 ## gstreamer-multiqueue-flush-keeps-popped-sticky-event.patch
 
-**Target:** `gstreamer-1.28.7`, `plugins/elements/gstmultiqueue.c`, applied after `gstreamer-multiqueue-ready-pad-activation.patch`
+**Target:** `gstreamer-1.28.10`, `plugins/elements/gstmultiqueue.c`, applied after `gstreamer-multiqueue-ready-pad-activation.patch`
 **Applied to:** libgstcoreelements (multiqueue, decodebin3's stream queue)
 
 `gst_single_queue_flush_queue()` stores the sticky events it discards on the source pad, because upstream resends a sticky event only when it changes. `gst_multi_queue_loop()` takes each object off the queue before checking `sq->flushing`, and its `out_flushing` path unrefs an object it already holds. A flush in that window loses a CAPS event. decodebin3 configures its output from that event, so the stream that follows the flush has no decoder (`not-linked`) or a decoder with no caps (`not-negotiated`), and a seek made during startup never prerolls.
@@ -372,7 +348,7 @@ The patch gives `out_flushing` the same rule as `gst_single_queue_flush_queue()`
 
 ## gstreamer-pad-event-flush-after-probes.patch
 
-**Target:** `gstreamer-1.28.7`, `gst/gstpad.c`, applied after `gstreamer-pad-push-probe-deactivation.patch`
+**Target:** `gstreamer-1.28.10`, `gst/gstpad.c`, applied after `gstreamer-pad-push-probe-deactivation.patch`
 **Applied to:** libgstreamer (`GstPad`)
 
 `gst_pad_push_event_unchecked()` releases the pad lock while it runs an event's probes. A flush-start sent in that time marks the pad flushing and reaches only the peer linked then. decodebin3 creates, links and activates a decoder from the CAPS probe on a multiqueue source pad, so a flush-start in that time leaves the decoder chain not flushing. The event then travels into that chain until a blocking probe holds it, such as playsink's reconfigure block, with the multiqueue's stream lock held. `gst_multi_queue_sink_event()` waits for that lock when it pauses the task, and nothing can release the block.
@@ -381,7 +357,7 @@ The function returns `GST_FLOW_FLUSHING` after each probe group, as `gst_pad_pus
 
 ## gstreamer-queue2-segment-done-completes-buffering.patch
 
-**Target:** `gstreamer-1.28.7`, `plugins/elements/gstqueue2.c`, `plugins/elements/gstqueue2.h`
+**Target:** `gstreamer-1.28.10`, `plugins/elements/gstqueue2.c`, `plugins/elements/gstqueue2.h`
 **Applied to:** libgstcoreelements (queue2, urisourcebin's buffering queue)
 
 A source that performs a segment seek ends the segment with a `SEGMENT_DONE` event instead of EOS, and no data follows until the application seeks again. `multiqueue` records that (`is_segment_done`) and counts the queue as full, as at EOS. `queue2` recognises only EOS (`is_eos`), so after a segment-done event it keeps waiting for data that is not coming: as playback drains it, it reports buffering down to 0%, and an application that pauses for buffering (WebKit's player does) stops the pipeline with the event still queued, so the demuxer never receives it and the segment never completes. Measured in Safari with a looping Range-served MP4: the second pass stopped about a second before the end, at buffering 0%, with no pipeline segment-done.
@@ -390,7 +366,7 @@ The patch gives `queue2` the same state: a queued `SEGMENT_DONE` makes the buffe
 
 ## gstreamer-preset-relocated-datadir.patch
 
-**Target:** `gstreamer-1.28.7`, `meson.build`, `gst/gstpreset.c`
+**Target:** `gstreamer-1.28.10`, `meson.build`, `gst/gstpreset.c`
 **Applied to:** libgstreamer (`GstPreset`)
 
 A relocated libgstreamer finds its plugins and its plugin scanner from its own location (`priv_gst_get_relocated_libgstreamer`, dladdr), but outside Windows `GstPreset` reads system presets only from the compile-time `GST_DATADIR`. The runtime WebKit ships lives in `WebCore.framework/Versions/A/Frameworks/gstreamer`, so `GST_DATADIR` names the build machine's install prefix: a sandboxed WebContent is denied it, and no other machine has it. `x264enc`'s `Profile Main` and `Profile High` presets, which WebKit's encoder loads for those H.264 profiles, then fail to load (`gstpreset.c:292: Unable to read preset file`), and the encoder writes Constrained Baseline whatever profile WebCodecs asked for.
@@ -399,7 +375,7 @@ The patch adds `GST_DATA_SUBDIR` (the `datadir` option) beside `GST_PLUGIN_SUBDI
 
 ## gstreamer-private-installation-environment.patch
 
-**Target:** `gstreamer-1.28.7`, `gst/gst.c`, `gst/gstplugin.c`, `gst/gstpluginfeature.c`, `gst/gstpluginloader.c`, `gst/gstpreset.c`, `gst/gstregistry.c`, `gst/gstregistrybinary.c`, `libs/gst/net/gstptpclock.c`
+**Target:** `gstreamer-1.28.10`, `gst/gst.c`, `gst/gstplugin.c`, `gst/gstpluginfeature.c`, `gst/gstpluginloader.c`, `gst/gstpreset.c`, `gst/gstregistry.c`, `gst/gstregistrybinary.c`, `libs/gst/net/gstptpclock.c`
 **Applied to:** libgstreamer (plugin registry, plugin scanner, feature ranks, presets), libgstnet (PTP helper)
 
 GStreamer takes its plugin set and registry from the process environment: where plugins, the registry cache, presets and helper executables are (`GST_PLUGIN_PATH`, `GST_PLUGIN_SYSTEM_PATH`, `GST_REGISTRY`, `GST_PRESET_PATH`, `GST_PLUGIN_SCANNER`, `GST_PTP_HELPER`, the first four also as a `_1_0` form that wins), and how the registry is kept and ranked (`GST_REGISTRY_DISABLE`, `GST_REGISTRY_UPDATE`, `GST_REGISTRY_FORK`, `GST_REGISTRY_REUSE_PLUGIN_SCANNER`, `GST_REGISTRY_MODE`, `GST_PLUGIN_LOADING_WHITELIST`, `GST_PLUGIN_FEATURE_RANK`). Those names describe one GStreamer installation per process. This runtime is a private copy inside `WebCore.framework`, and in an application that hosts a WebKit 1 `WebView` it initializes in the application's own process, beside any GStreamer the application carries. Wine is one: its launcher exports `GST_PLUGIN_SYSTEM_PATH_1_0` naming its own plugins, so `gst_init()` here scanned them; each binds to Wine's libgstreamer and GLib, and registering one against this copy's type system fails (`G_TYPE_IS_BOXED (boxed_type)` criticals, then a segmentation fault during plugin init that GStreamer's segtrap turns into an exit of the host). Upstream's own bundle (`Tools/Scripts/generate-bundle`) pins `GST_PLUGIN_SYSTEM_PATH_1_0` and `GST_REGISTRY_1_0` to the bundle for the same reason, which a library sharing its host's environment cannot do.
@@ -408,21 +384,21 @@ The patch reads each of those settings under one name with an `AQUAWEBKIT_` pref
 
 ## glib-private-gio-module-environment.patch
 
-**Target:** `glib-2.90.1`, `gio/giomodule.c`
+**Target:** `glib-2.90.2`, `gio/giomodule.c`
 **Applied to:** libgio (extension-point modules)
 
 GIO loads its modules from `GIO_MODULE_DIR` and adds every module under `GIO_EXTRA_MODULES` the first time an extension point is used, which `gio` plugin registration (`g_vfs_get_default`) and `adaptivedemux2` (`g_file_new_for_uri`) both reach. A host application's variables name modules linked against its own GLib. The patch reads them as `AQUAWEBKIT_GIO_MODULE_DIR` and `AQUAWEBKIT_GIO_EXTRA_MODULES`; with neither set, modules come from `gio/modules` beside the relocated libgio.
 
 ## gst-plugins-base-caopengllayersink-private-class-name.patch
 
-**Target:** `gst-plugins-base-1.28.7`, `ext/gl/caopengllayersink.m`
+**Target:** `gst-plugins-base-1.28.10`, `ext/gl/caopengllayersink.m`
 **Applied to:** libgstopengl (`caopengllayersink`)
 
 The Objective-C runtime has one class namespace per process, so a host application carrying its own GLib or GStreamer defines the same classes this runtime does: the runtime logs `Class GstCocoaApplicationDelegate is implemented in both ...`, and a lookup by name returns either copy. `build_deps.sh` compiles GLib's and GStreamer's Objective-C under `-D` macros that give each class an `AquaWebKit_` prefix (`OBJC_PRIVATE_CLASSES`), and its Objective-C class names step fails on any deployed class without one. `caopengllayersink` is the one place that finds a class by a string, `NSClassFromString(@"GstGLCAOpenGLLayer")`; the patch spells that string from the macro-expanded class name, so the lookup names this copy's class.
 
 ## curl-reusable-preconnect.patch
 
-**Target:** `curl-8.22.0`, `include/curl/curl.h`, `lib/urldata.h`, `lib/setopt.c`, `lib/url.c`, `lib/multi.c`, `lib/easy.c`
+**Target:** `curl-8.23.0`, `include/curl/curl.h`, `lib/urldata.h`, `lib/setopt.c`, `lib/url.c`, `lib/multi.c`, `lib/easy.c`
 **Applied to:** libcurl
 
 Adds `CURL_CONNECT_ONLY_REUSABLE` (3) as a `CURLOPT_CONNECT_ONLY` mode that completes DNS, proxy and
@@ -432,7 +408,7 @@ from reuse, so a preconnect through it would warm a connection and discard it; W
 
 ## curl-boringssl-async-credentials.patch
 
-**Target:** `curl-8.22.0`, `lib/vtls/openssl.c`
+**Target:** `curl-8.23.0`, `lib/vtls/openssl.c`
 **Applied to:** libcurl
 
 BoringSSL reports an in-flight private-key operation or certificate lookup with its own
@@ -442,7 +418,7 @@ decision or a keychain signature pauses instead of failing.
 
 ## curl-gss-explicit-credentials.patch
 
-**Target:** `curl-8.22.0`, `lib/vauth/spnego_gssapi.c`, `lib/vauth/vauth.h`, `lib/curl_gssapi.h`, `configure.ac`, `configure`, `lib/curl_config.h.in`
+**Target:** `curl-8.23.0`, `lib/vauth/spnego_gssapi.c`, `lib/vauth/vauth.h`, `lib/curl_gssapi.h`, `configure.ac`, `configure`, `lib/curl_config.h.in`
 **Applied to:** libcurl
 
 Acquires Negotiate credentials for an explicit user name and password directly into a private
@@ -455,7 +431,7 @@ WebKit's authentication sheet unusable for the connection that asked. `configure
 
 ## curl-digest-request-target.patch
 
-**Target:** `curl-8.22.0`, `lib/http.c`
+**Target:** `curl-8.23.0`, `lib/http.c`
 **Applied to:** libcurl
 
 Computes the Digest `uri` from the actual request-target, as RFC 7616 section 3.4.6 requires,
@@ -464,7 +440,7 @@ including requests sent through an HTTP proxy and requests carrying an explicit
 
 ## curl-bare-cr-ends-field-line.patch
 
-**Target:** `curl-8.22.0`, `lib/http.c`
+**Target:** `curl-8.23.0`, `lib/http.c`
 **Applied to:** libcurl
 
 A bare CR inside a response header value fails the whole transfer
@@ -487,7 +463,7 @@ path and chunked trailers keep libcurl's strictness and a NUL byte still fails e
 
 ## curl-http1-framing.patch
 
-**Target:** `curl-8.22.0`, `lib/http.c`, `lib/http.h`, `lib/http_chunks.c`, `lib/http_chunks.h`,
+**Target:** `curl-8.23.0`, `lib/http.c`, `lib/http.h`, `lib/http_chunks.c`, `lib/http_chunks.h`,
 `lib/cf-h1-proxy.c`
 **Applied to:** libcurl
 
@@ -509,7 +485,7 @@ requires. `Curl_verify_header()` keeps the byte checks that reject a NUL or a ba
 
 ## curl-http2-completed-stream.patch
 
-**Target:** `curl-8.22.0`, `lib/http2.c`
+**Target:** `curl-8.23.0`, `lib/http2.c`
 **Applied to:** libcurl
 
 A failed connection-level acknowledgement does not replace the result of a stream that already
@@ -517,7 +493,7 @@ completed. The connection is retired and the failure reaches only the streams st
 
 ## curl-idle-connection-input.patch
 
-**Target:** `curl-8.22.0`, `lib/conncache.c`
+**Target:** `curl-8.23.0`, `lib/conncache.c`
 **Applied to:** libcurl
 
 An idle connection that is not multiplexed is polled for pending input every time a transfer would
@@ -530,7 +506,7 @@ over it.
 
 ## curl-primary-canonical-name.patch
 
-**Target:** `curl-8.22.0`, resolver, socket filters and `curl_easy_getinfo`
+**Target:** `curl-8.23.0`, resolver, socket filters and `curl_easy_getinfo`
 **Applied to:** libcurl
 
 `CURLINFO_PRIMARY_CANONICAL_NAME` exposes the canonical name returned by the connection's
@@ -541,7 +517,8 @@ consumes this result alongside the connection's remote address.
 
 ## curl-idle-connection-expiry.patch
 
-**Target:** `curl-8.22.0`, `include/curl/multi.h`, `lib/conncache.c`, `lib/multi.c`, `lib/urldata.h`
+**Target:** `curl-8.23.0`, `include/curl/multi.h`, `lib/conncache.c`, `lib/conncache.h`, `lib/multi.c`,
+`lib/urldata.h`
 **Applied to:** libcurl
 
 Idle connections schedule their `CURLOPT_MAXAGE_CONN` deadline through the multi handle's existing
@@ -549,10 +526,58 @@ timer callback. The connection pool prunes at that deadline and schedules the ne
 connection. `CURLMINFO_CONNECTIONS` exposes the remaining pool count so an owner can release an
 empty multi handle.
 
+## curl-browser-http2.patch
+
+**Target:** `curl-8.23.0`, `lib/http2.c`
+**Applied to:** libcurl
+
+The HTTP/2 connection preface and request headers carry the values a browser sends. The SETTINGS
+frame lists `ENABLE_PUSH`, `MAX_CONCURRENT_STREAMS`, `INITIAL_WINDOW_SIZE` and
+`NO_RFC7540_PRIORITIES` (1), in that order. A stream's receive window starts at 2 MiB and is capped
+there, and the connection window is `H2_CONN_WINDOW_SIZE` (10 MiB). `h2_crumble_cookies()` sends
+the `cookie` field as one header per cookie pair (RFC 9113 section 8.2.3).
+
+## curl-pipewait-connection-ready.patch
+
+**Target:** `curl-8.23.0`, `lib/multi.c`
+**Applied to:** libcurl
+
+`CURLOPT_PIPEWAIT` holds a transfer pending while a connecting candidate's multiplexing capability
+is unknown. `multistate_connecting()` schedules the pending transfers when a new connection
+completes, whether it multiplexes or is single-use, so a transfer waiting on a single-use
+connection opens its own.
+
+## curl-share-session-cache-size.patch
+
+**Target:** `curl-8.23.0`, `lib/curl_share.c`
+**Applied to:** libcurl
+
+A share's TLS session cache holds `CURL_TLS_SESSION_SIZE` peers, the macro that sizes a multi
+handle's cache in `lib/multi.c`, with the same default of 25. build_deps.sh compiles libcurl with
+`-DCURL_TLS_SESSION_SIZE=256`, the size of each per-partition share WebCore's
+`CocoaCurlConnectionPool` keeps.
+
+## boringssl-browser-clienthello.patch
+
+**Target:** the in-tree BoringSSL at `Source/ThirdParty/libwebrtc/Source/third_party/boringssl/src`:
+`include/openssl/ssl.h`, `include/openssl/tls1.h`, `ssl/handshake_client.cc`, `ssl/internal.h`,
+`ssl/ssl_cipher.cc`, `ssl/ssl_lib.cc`, `ssl/ssl_privkey.cc`, `ssl/tls13_client.cc`
+**Applied to:** the shared libssl/libcrypto that libcurl and WebCore link; build_deps.sh patches a
+copy of the tree
+
+Gives a client control over the parts of the ClientHello WebCore shapes through its `SSL_CTX`
+callback. `SSL_CTX_set1_tls13_cipher_ids()` sets the TLS 1.3 cipher suites offered and their order;
+an empty list keeps the hardware-dependent default, and a ServerHello must select a suite from the
+configured list. `SSL_CTX_set_repeated_verify_algorithm_prefs()` sets the signature-algorithm list
+as `SSL_CTX_set_verify_algorithm_prefs()` does and accepts a list that names an algorithm more than
+once. The cipher table gains `ECDHE-ECDSA-DES-CBC3-SHA` (0xC008) and `ECDHE-RSA-DES-CBC3-SHA`
+(0xC012), the ECDHE 3DES suites the platform TLS stack offers; they sit in the legacy tail, where
+only an explicit cipher string selects them.
+
 
 ## gst-plugins-bad-vtdec-drain-queued-frames.patch
 
-**Target:** `gst-plugins-bad-1.28.7`, `sys/applemedia/vtdec.c`, `sys/applemedia/vtdec.h`
+**Target:** `gst-plugins-bad-1.28.10`, `sys/applemedia/vtdec.c`, `sys/applemedia/vtdec.h`
 **Applied to:** libgstapplemedia (`vtdec`, `vtdec_hw`)
 
 The normal drain sets `is_draining` after the native asynchronous-frame wait. Until then, callbacks can supply lower-PTS frames and the output loop retains its reorder window. A flush sets `is_flushing` before the wait because its output is discarded. `tests/video-decoder-reordering.sh` checks all six timestamps from the ordinary WebCodecs H.264 fixture on every run.
@@ -563,7 +588,7 @@ Measured the same way (`VTDEC_DIAG_LOOP_SLEEP_US`, `VTDEC_DIAG_ERR_SLEEP_US`) on
 
 ## gst-plugins-bad-vtenc-encode-errors.patch
 
-**Target:** `gst-plugins-bad-1.28.7`, `sys/applemedia/vtenc.c`, `sys/applemedia/vtenc.h`
+**Target:** `gst-plugins-bad-1.28.10`, `sys/applemedia/vtenc.c`, `sys/applemedia/vtenc.h`
 **Applied to:** libgstapplemedia (every vtenc element)
 
 A non-recoverable encode status — from `VTCompressionSessionEncodeFrame()` or in the output callback — posts `GST_ELEMENT_ERROR` and drops the frame, but `gst_vtenc_encode_frame()` returns `GST_FLOW_OK` and a drain returns the output loop's status, so a caller that watches flow returns sees every frame accepted and no output. The patch records the failure in `encode_failed`: the failing encode call returns `GST_FLOW_ERROR`, every later frame is dropped with `GST_FLOW_ERROR`, and a drain answers `GST_FLOW_ERROR`. `gst_vtenc_start()` and `gst_vtenc_flush()` clear it, as they reset `downstream_ret`. Recoverable statuses keep their session restart.
@@ -572,7 +597,7 @@ Measured by forcing -12348 (`H264_Baseline_3_0` at 1000x1000) through a `GStream
 
 ## gst-plugins-good-osxaudio-host-owns-device-buffer-size.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `sys/osxaudio/gstosxcoreaudiohal.c`
+**Target:** `gst-plugins-good-1.28.10`, `sys/osxaudio/gstosxcoreaudiohal.c`
 **Applied to:** libgstosxaudio (osxaudiosink)
 
 `gst_core_audio_initialize_impl()` lowers `kAudioDevicePropertyBufferFrameSize` to the ring buffer's own packet — `latency-time` × rate, 441 frames at 44.1 kHz — from every ring buffer acquire, i.e. once per media element per load. That size is handed to every audio unit in the process that drives the same device, and to nothing else (measured on 10.9: a unit rendering 512-frame slices is unmoved by another process setting 441, and by this process setting 441 on a different device). For the output device, WebKit is the one choosing it: `MediaSessionManagerCocoa::updateSessionState()` asks `AudioSession` for `kLowPowerVideoBufferSize` (4096 frames) for audible video, `AudioUtilities::renderQuantumSize` for Web Audio, and a 20 ms power of two while capturing. The sink overrides that per acquire (measured: with the process at 4096, an acquire puts it back to 441), so playback WebKit sized for power runs its audio I/O at ~100 wakeups a second instead of ~11.
@@ -583,7 +608,7 @@ A source keeps it. `gst_core_audio_initialize()` sizes `recBufferList` from the 
 
 ## gst-plugins-good-osxaudio-pause-stops-unit.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `sys/osxaudio/gstosxcoreaudiohal.c`
+**Target:** `gst-plugins-good-1.28.10`, `sys/osxaudio/gstosxcoreaudiohal.c`
 **Applied to:** libgstosxaudio (osxaudiosink and osxaudiosrc; the HAL pause implementation serves both)
 
 `gst_core_audio_pause_processing_impl()` leaves a paused HAL output unit running and has its render callback write silence (`io_proc_dropping`). Core Audio's IO thread then keeps waking the process for as long as the sink is paused: measured on 10.9 with a paused YouTube video, about 90 IO cycles a second, all of them `AUHAL::AUIOProc` driven by `coreaudiod`. Upstream's reason, in the comment the patch replaces, is that the render callback cannot be removed from inside the render-notify callback; that concerns the IO thread, not the thread that pauses.
@@ -592,53 +617,53 @@ The ring buffer pauses (`gst_audio_ring_buffer_pause_unlocked()`) from a streami
 
 ## gst-plugins-good-osxaudio-no-atdec.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `sys/osxaudio/gstosxaudio.c`, `sys/osxaudio/meson.build`
+**Target:** `gst-plugins-good-1.28.10`, `sys/osxaudio/gstosxaudio.c`, `sys/osxaudio/meson.build`
 **Applied to:** libgstosxaudio
 
 `atdec` decodes AAC and MP3 with 10.9's AudioToolbox decoders, which no longer receive fixes. The osxaudio plugin has no build option for it, so the patch drops `gstatdec.c` from the plugin's sources and its registration from `plugin_init`: neither the element nor its AudioToolbox decoding path ships. AAC decodes in `fdkaacdec` and `avdec_aac`, MP3 in `mpg123audiodec`. `osxaudiosink`, `osxaudiosrc`, the device provider and `atenc`, which encodes audio WebKit produces, stay.
 
 ## gst-plugins-good-adaptivedemux2-uri-source-transfers.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `ext/adaptivedemux2/downloadhelper.c`, `downloadhelper.h`, `gstadaptivedemux.c`, `gstadaptivedemuxelement.c`
+**Target:** `gst-plugins-good-1.28.10`, `ext/adaptivedemux2/downloadhelper.c`, `downloadhelper.h`, `gstadaptivedemux.c`, `gstadaptivedemuxelement.c`
 **Applied to:** libgstadaptivedemux2 (`hlsdemux2`)
 
-adaptivedemux2's download helper fetches `file://` URIs through GFile and everything else through libsoup, which it dlopens; `adaptivedemux2_base_element_init` registers no element when libsoup does not load, and upstream WebKit demotes the elements regardless because their requests would bypass its network stack. This build ships no libsoup. Without it, the helper fetches every URI, `file:` included, with the URI source element that handles it, made by `gst_element_make_from_uri`, which in WebKit is `webkitwebsrc` and loads through WebCore like every other media request.
+adaptivedemux2's download helper fetches `file://` URIs through GFile and everything else through libsoup, which it dlopens; `adaptivedemux2_base_element_init` registers no element when libsoup does not load, and upstream WebKit demotes the elements regardless because their requests would bypass its network stack. This build ships no libsoup. Without it, the helper fetches with the URI source element that handles a URI, made by `gst_element_make_from_uri`, which in WebKit is `webkitwebsrc` and loads through WebCore like every other media request.
 
 Each such transfer links the element's src pad to a pad of its own and gives the element a private bus. The element's `http-headers` event (the structure souphttpsrc sends: status code, redirection URI, request and response headers) sets the request's status, redirect, headers, `Content-Length` and, for a partial response, the `Content-Range` start; a source without one delivers data with status 200. A range goes to the element as a BYTES seek, its stop exclusive. The element's buffers become the request's data, clipped to the range; its EOS or error message ends the transfer. Its context requests are posted through the demuxer, which is in the pipeline, so WebKit hands `webkitwebsrc` its loader. The streaming thread only records the outcome: the helper's own thread stops the element and completes the transfer, as it completes the soup and file transfers, so no transfer is completed while its request lock is held. Header-only requests (dashdemux2's clock sync) are refused, as for `file://`. With no libsoup there is no cookie jar, so `downloadhelper_add_cookie` returns before it parses anything, and the element applies the cookies of the loader it loads through.
 
-Before making the element, the helper passes each URI through the `uri-mapper` function in the element's `webkit.resource-loader` context. WebKit's mapper (`gStreamerChildResourceURI`) wraps every `file:` URI, and every scheme GStreamer itself must not open, in `webkit-resource:`, the scheme only `webkitwebsrc` handles, so each variant, segment, initialization map and key a manifest names is a WebCore load: `CachedResourceLoader` applies the document's rules (an http(s) page cannot load a `file:` resource; a `file:` page can load its neighbours), and the response observer records each response's origin. Non-HTTP responses with status zero map to the downloader's successful GFile status; HTTP status and range errors keep their meanings. The libsoup backend keeps its GFile transfers and its manifest scheme restriction.
+For each manifest, `handle_incoming_manifest` has the helper look up the `uri-mapper` function in the demuxer's `webkit.resource-loader` context (`downloadhelper_resolve_uri_mapper`), asking the application for the context when the demuxer has none; the helper keeps the answer under its transfer lock, and `downloadhelper_submit_request` reads it there and maps the request's URI before it queues the transfer, so the decision and the mapping are one lookup. Only a host that supplies the mapper lifts the scheme rules. A pipeline with no mapper, which is every pipeline but a media player's (an image decoder's parsebin, `gst-launch`), keeps upstream's: the manifest is `data:`, `http:`, `https:` or `file:`, a download is refused unless it is `http:`, `https:`, `data:`, or `file:` under a `file:` manifest, and `file:` loads through GFile. `tests/hls-uri-source-transfers/run.sh` covers both sides. With the mapper, every URI of the manifest, `file:` included, goes through it to its URI source element. WebKit's mapper (`gStreamerChildResourceURI`) wraps every `file:` URI, and every scheme GStreamer itself must not open, in `webkit-resource:`, the scheme only `webkitwebsrc` handles, so each variant, segment, initialization map and key a manifest names is a WebCore load: `CachedResourceLoader` applies the document's rules (an http(s) page cannot load a `file:` resource; a `file:` page can load its neighbours), and the response observer records each response's origin. Non-HTTP responses with status zero map to the downloader's successful GFile status; HTTP status and range errors keep their meanings. The libsoup backend keeps its GFile transfers and its manifest and download scheme restrictions.
 
 ## gst-plugins-good-adaptivedemux2-hls-codec-change-new-parser.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `ext/adaptivedemux2/gstadaptivedemux-stream.c`, `gstadaptivedemux-stream.h`, `hls/gsthlsdemux.c`, `hls/gsthlsdemux-stream.c`, `hls/m3u8.c`, `hls/m3u8.h`
+**Target:** `gst-plugins-good-1.28.10`, `ext/adaptivedemux2/gstadaptivedemux-stream.c`, `gstadaptivedemux-stream.h`, `hls/gsthlsdemux.c`, `hls/gsthlsdemux-stream.c`, `hls/m3u8.c`, `hls/m3u8.h`
 **Applied to:** libgstadaptivedemux2 (`hlsdemux2`)
 
 hlsdemux2 picks a variant by bitrate alone, so a master playlist offering HEVC and AVC variants (Apple's newsroom clips) switches between codecs, and a rendition change can too. Each stream feeds one parsebin for its lifetime, and the parser that parsebin plugged for the first codec refuses the next: on the newsroom clip's HEVC 720p and AVC 1080p variants, `h265parse` was offered `video/x-h264` at the first switched fragment and the stream stopped with not-negotiated. When the CODECS of the variant or rendition being switched to name other media types than the current one's (MPEG audio also keeping its MPEG-1 or MPEG-2/4 kind), or either names none, the stream's next download goes to a new parsebin: the old one is stopped between downloads, which removes its pads, and the new one's pads link to the stream's tracks as `match_parsebin_to_track` already links a parsebin's replacement pads; decodebin3 replugs the decoder for the track's new caps. Measured with `playbin3` on the newsroom clip, which unpatched hlsdemux2 stops playing at the switch: 1472 of 1477 frames, the longest gap 100 ms.
 
 ## gst-plugins-good-adaptivedemux2-hls-date-ranges.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `ext/adaptivedemux2/hls/gsthlsdemux.c`, `hls/m3u8.c`, `hls/m3u8.h`
+**Target:** `gst-plugins-good-1.28.10`, `ext/adaptivedemux2/hls/gsthlsdemux.c`, `hls/m3u8.c`, `hls/m3u8.h`
 **Applied to:** libgstadaptivedemux2 (`hlsdemux2`), after the codec-change patch
 
 hlsdemux2's playlist parser skips `EXT-X-DATERANGE`, the HLS tag that carries timed metadata outside the media segments (ad markers, chapter and program boundaries). AVFoundation reports each one as a `com.apple.quicktime.HLS` metadata cue, and WebKit's player builds the same cues from an element message. The parser keeps each range by `ID` (a later tag with the same ID replaces it): `CLASS`, `START-DATE`, `END-DATE`, `DURATION`, `END-ON-NEXT` and the `X-` client attributes. After each variant playlist update the demuxer posts an `hls-date-ranges` element message holding them, each placed in stream time through the `EXT-X-PROGRAM-DATE-TIME` of the last segment dated at or before its start. Its duration is `DURATION`, else `END-DATE` minus `START-DATE`, else for `END-ON-NEXT=YES` the distance to the next range of its class.
 
 ## gst-plugins-good-adaptivedemux2-hls-rendition-tags.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `ext/adaptivedemux2/hls/gsthlsdemux.c`, `hls/gsthlsdemux.h`, `hls/m3u8.c`, `hls/m3u8.h`
+**Target:** `gst-plugins-good-1.28.10`, `ext/adaptivedemux2/hls/gsthlsdemux.c`, `hls/gsthlsdemux.h`, `hls/m3u8.c`, `hls/m3u8.h`
 **Applied to:** libgstadaptivedemux2 (`hlsdemux2`), after the date-ranges patch
 
 hlsdemux2 tags the track of an `EXT-X-MEDIA` rendition with its `LANGUAGE` and flags a `DEFAULT` one for selection, and drops its `NAME` and `CHARACTERISTICS`. A player labels the track with the name, and derives its kind from the characteristics (`public.accessibility.describes-video` is a description track, `public.accessibility.transcribes-spoken-dialog` captions, and so on), as AVFoundation does for the same playlist. The parser keeps `CHARACTERISTICS`; the track's tags carry the name as `GST_TAG_TITLE` and the characteristics as the string tag `hls-characteristics`, which the element registers.
 
 ## gst-plugins-good-adaptivedemux2-hls-track-order.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `ext/adaptivedemux2/hls/gsthlsdemux.c`, `hls/gsthlsdemux.h`, `hls/gsthlsdemux-stream.c`
+**Target:** `gst-plugins-good-1.28.10`, `ext/adaptivedemux2/hls/gsthlsdemux.c`, `hls/gsthlsdemux.h`, `hls/gsthlsdemux-stream.c`
 **Applied to:** libgstadaptivedemux2 (`hlsdemux2`), after the rendition-tags patch
 
 A period's stream collection lists its tracks in the order the demuxer creates them. hlsdemux2 creates a rendition's track when it sets up that rendition's stream, but the variant stream's own tracks -- its video, and the rendition it carries without a URI, usually the `DEFAULT` audio -- only once its first fragment has been parsed. A master playlist declaring English (in the variant), French and Spanish audio therefore yields French, Spanish, video, English, and a player presenting the collection's audio tracks in order lists the default rendition last; AVFoundation lists a media selection group's options as the playlist declares them. After adding a rendition stream's track and after creating the variant stream's tracks, the demuxer sorts the period's tracks by the position of their rendition in the master playlist (matching each track's stream id with the one the rendition's track is created with), leaving the tracks of no rendition first in their existing order.
 
 ## gst-plugins-good-adaptivedemux2-metadata-tracks.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `ext/adaptivedemux2/gstadaptivedemux.c`, `gstadaptivedemux-private.h`, `gstadaptivedemux-period.c`, `hls/gsthlsdemux-stream.c`
+**Target:** `gst-plugins-good-1.28.10`, `ext/adaptivedemux2/gstadaptivedemux.c`, `gstadaptivedemux-private.h`, `gstadaptivedemux-period.c`, `hls/gsthlsdemux-stream.c`
 **Applied to:** libgstadaptivedemux2 (`hlsdemux2`), after the track-order patch
 
 An MPEG-TS variant can carry timed metadata, ID3 tags in a stream of type 0x15, which hlsdemux2 announces as a metadata track of its stream collection. adaptivedemux2 cannot output it: `gst_adaptive_demux_output_slot_new` has pad templates for video, audio and subtitle tracks only and reaches `g_assert_not_reached` for any other type, so an application selecting the track aborts the process. Its default selection (`gst_adaptive_demux_period_select_default_tracks`) picks one video, audio and text track, where decodebin3 selects one stream of every known type, metadata included, so a TS file played through playbin3 exposes its ID3 stream and the same stream inside HLS does not. The element gets a `metadata_%02u` pad template and output slots for metadata tracks, and its default selection also picks a metadata track.
@@ -647,14 +672,14 @@ An MPEG-TS variant can carry timed metadata, ID3 tags in a stream of type 0x15, 
 
 ## gst-plugins-good-adaptivedemux2-container-track-id.patch
 
-**Target:** `gst-plugins-good-1.28.7`, `ext/adaptivedemux2/gstadaptivedemux-track.c`
+**Target:** `gst-plugins-good-1.28.10`, `ext/adaptivedemux2/gstadaptivedemux-track.c`
 **Applied to:** libgstadaptivedemux2 (`hlsdemux2`), after the metadata-tracks patch
 
 qtdemux tags each stream with `GST_TAG_CONTAINER_SPECIFIC_TRACK_ID`, the `track_ID` its `moov` gives it, and a player presents that as the track's ID (WebKit's `AudioTrack.id`, as MSE requires for SourceBuffer tracks). A track of an adaptive demuxer is fed by many containers -- every fragment, every variant it switches to, every rendition -- so the tag names none of them: the HLS renditions of a master playlist, each its own fMP4 with `track_ID` 1, all reached the page as track "1", and a variant switch could change a track's ID mid-stream. A track drops the tag from the tag events it outputs, leaving the player to identify the track by the stream it is.
 
 ## gst-plugins-bad-vtdec-completion-order.patch
 
-**Target:** `gst-plugins-bad-1.28.7`, `sys/applemedia/vtdec.c`, `sys/applemedia/vtdec.h`
+**Target:** `gst-plugins-bad-1.28.10`, `sys/applemedia/vtdec.c`, `sys/applemedia/vtdec.h`
 **Applied to:** libgstapplemedia (`vtdec`, `vtdec_hw`)
 
 VideoToolbox uses asynchronous submission, which reports malformed Annex B input as a native decode error on 10.9. Every submission records its `GstVideoCodecFrame` identity in submission order. Callbacks mark completion under the queue mutex; only the completed prefix enters the existing PTS-sorted output queue. Error and dropped-frame callbacks complete their positions too. The submission call holds a reference while checking callback ownership because 10.9 can both invoke the error callback and return an error for the same frame.
@@ -663,20 +688,20 @@ Native completion ordering and bitstream display ordering are separate stages. `
 
 ## gst-plugins-bad-vtdec-h264-sps-colorimetry.patch
 
-**Target:** `gst-plugins-bad-1.28.7`, `sys/applemedia/vtdec.c`
+**Target:** `gst-plugins-bad-1.28.10`, `sys/applemedia/vtdec.c`
 **Applied to:** libgstapplemedia (`vtdec`, `vtdec_hw`)
 
 H.264 SPS VUI colour descriptions populate decoder output colorimetry when input caps leave it unspecified. The mappings and precedence follow h264parse: explicit caps take precedence, and ISO matrix, transfer, primaries and full-range fields describe the compressed samples.
 
 ## gst-plugins-bad-vtenc-h264-output-colorimetry.patch
 
-**Target:** `gst-plugins-bad-1.28.7`, `sys/applemedia/vtenc.c`
+**Target:** `gst-plugins-bad-1.28.10`, `sys/applemedia/vtenc.c`
 **Applied to:** libgstapplemedia (H.264 encoder output)
 
 The encoder output state describes the SPS VUI written by VideoToolbox, using h264parse's ISO colour mappings. On 10.9, VideoToolbox rejects post-10.9 colour-property values; input colour metadata therefore does not necessarily describe the encoded SPS. Parsing the generated AVC configuration record before publishing output caps gives WebCodecs `decoderConfig.colorSpace` the encoded colour description. The input colour state supplies the values when the SPS contains no mapped description.
 
 
-## AAC parser input minimum after synchronization
+## gst-plugins-good-aacparse-synchronized-input-minimum.patch
 
 `gst-plugins-good-aacparse-synchronized-input-minimum.patch` repairs aacparse's
 GstBaseParse input contract. Initial sync leaves a lookahead minimum based on the
@@ -691,7 +716,7 @@ appends, partial completion, truncated EOS, resync, and 7/9-byte minimum headers
 
 ## gst-plugins-rs-closedcaption-optional-rendering.patch
 
-**Target:** gst-plugins-rs 0.15.2, `video/closedcaption`.
+**Target:** gst-plugins-rs 0.15.4, `video/closedcaption`.
 
 Split the native Cairo/Pango overlay rendering into a default-on Cargo feature.
 The full default plugin keeps its existing types, modules, and registrations.
@@ -715,7 +740,7 @@ orders.
 
 ## gst-plugins-bad-mpegtsmux-eac3.patch
 
-**Target:** gst-plugins-bad 1.28.7, `gst/mpegtsmux`.
+**Target:** gst-plugins-bad 1.28.10, `gst/mpegtsmux`.
 
 The generic transport muxer accepts framed EAC3 alongside its other supported
 codecs. Both muxers use the shared 0x87 stream mapping, private PES header and
@@ -723,17 +748,7 @@ EAC3 descriptors from the ATSC implementation. ATSC keeps its restricted pad
 caps and AC3 descriptor behavior. The media handoff supplies `ac3parse` so
 channel metadata comes from the encoded frames.
 
-## gst-plugins-bad-atsc-rrt-fields.patch
-
-**Target:** gst-plugins-bad 1.28.7, `gst-libs/gst/mpegts/gst-atsc-section.c`.
-
-The RRT serializer writes the dimension count between region names and dimension
-records. Each record serializes its own name, matching the advertised name length
-and total section allocation. `AquaWebKitSupport/tests/atsc-rrt/run.sh` reparses
-serialized bytes and checks empty and populated tables, unequal name lengths,
-multiple dimensions and rating values, descriptors, CRCs, and deterministic output.
-
-### gst-plugins-good-scaletempo-gap-timing.patch
+## gst-plugins-good-scaletempo-gap-timing.patch
 
 Computes clipped GAP duration in the input segment before converting its start
 timestamp to the output segment. Continuous media handoff consumes post-scaletempo
@@ -742,14 +757,14 @@ The isolated capture probes cover 0.5× and 2× playback through EOS.
 
 ## fdk-aac-adts-channel-configuration.patch
 
-**Target:** `fdk-aac-2.0.3`, `libMpegTPEnc/src/tpenc_lib.cpp`
+**Target:** `fdk-aac-3.0.0`, `cpp/libMpegTPEnc/src/tpenc_lib.cpp`
 **Applied to:** libfdk-aac (fdkaacenc)
 
 ADTS reserves three bits for the channel configuration. FDK maps rear-surround 7.1 to MPEG configuration 12, which `adtsWrite_EncodeHeader` truncates to 4. The resulting frames cannot decode. `transportEnc_Init` selects configuration zero for ADTS configurations above 7; the transport's existing Program Config Element writer supplies the complete channel layout and repeats it in the stream. Audio samples and channel positions retain their original mapping.
 
 ## gst-plugins-bad-fdkaacenc-header-period.patch
 
-**Target:** `gst-plugins-bad-1.28.7`, `ext/fdkaac/gstfdkaacenc.c`, `ext/fdkaac/gstfdkaacenc.h`
+**Target:** `gst-plugins-bad-1.28.10`, `ext/fdkaac/gstfdkaacenc.c`, `ext/fdkaac/gstfdkaacenc.h`
 **Applied to:** fdkaacenc
 
 The `header-period` property exposes FDK's `AACENC_HEADER_PERIOD`, retaining its automatic default. Capture selects one frame so every AAC access unit includes any required Program Config Element and remains decodable after segment selection or encoder-delay trimming. FDK's framed ADTS output goes directly to the transport muxer.
@@ -758,10 +773,6 @@ The `header-period` property exposes FDK's `AACENC_HEADER_PERIOD`, retaining its
 
 Maps FFmpeg's UT Video codec to `video/x-utvideo`, exposing the existing encoder and decoder with codec initialization data for local media transport.
 
-## gst-plugins-base-video-converter-range.patch
-
-`video_converter_lookup_fastpath` and `chain_convert` treat matching color matrices with different sample ranges as a conversion. Copy/repacking transforms require both to match. Range conversion uses the converter's matrix path. This converts limited-range samples to full-range JPEG levels. `tests/legacy-extensions/check-media-color-range.py` checks black, white and neutral chroma with the converter's fixed-point rounding tolerance.
-
 ## gst-plugins-good-rtpmp4gpay-channel-count.patch
 
 MPEG-4 Generic RTP advertises the audio channel count from negotiated caps, or the AudioSpecificConfig mapping when caps omit it. The AAC channel configuration code is an index, including 7.1 layouts at indices 7 and 12. Program Config Element layouts use the caps channel count. Explicit-frequency AudioSpecificConfig reads the 24-bit frequency before the channel configuration, as the syntax requires. `tests/legacy-extensions/check-rtp-audio-config.py` covers both eight-channel configurations, stereo and explicit sample rates.
@@ -769,7 +780,7 @@ MPEG-4 Generic RTP advertises the audio channel count from negotiated caps, or t
 
 ## gst-plugins-good-adaptivedemux2-buffering-query.patch
 
-**Target:** gst-plugins-good 1.28.7, `ext/adaptivedemux2/gstadaptivedemux.c` and its private header.
+**Target:** gst-plugins-good 1.28.10, `ext/adaptivedemux2/gstadaptivedemux.c` and its private header.
 
 Element and source-pad BUFFERING queries match queue2 in queue mode: they report
 busy, the smoothed percentage, and STREAM statistics for every format. An initial
@@ -783,7 +794,7 @@ manifest or output lock is acquired by the query handler.
 
 ## gst-plugins-good-adaptivedemux2-sparse-text.patch
 
-**Target:** gst-plugins-good 1.28.7, `ext/adaptivedemux2/gstadaptivedemux.c`, `gstadaptivedemux-private.h`, `gstadaptivedemux-stream.c`, `gstadaptivedemux-stream.h`, `gstadaptivedemux-track.c`, `hls/gsthlsdemux.c`, `hls/gsthlsdemux-playlist-loader.c`, `hls/gsthlsdemux-stream.c`, `hls/gsthlsdemux-stream.h`, `hls/m3u8.c`, `hls/m3u8.h`
+**Target:** gst-plugins-good 1.28.10, `ext/adaptivedemux2/gstadaptivedemux.c`, `gstadaptivedemux-private.h`, `gstadaptivedemux-stream.c`, `gstadaptivedemux-stream.h`, `gstadaptivedemux-track.c`, `hls/gsthlsdemux.c`, `hls/gsthlsdemux-playlist-loader.c`, `hls/gsthlsdemux-stream.c`, `hls/gsthlsdemux-stream.h`, `hls/m3u8.c`, `hls/m3u8.h`
 **Applied to:** libgstadaptivedemux2 (`hlsdemux2`), after the buffering-query patch
 
 `hlsdemux2` flags a text rendition `GST_STREAM_FLAG_SPARSE`, and playsink and the stream synchronizer honour that, but the output loop treated a track with no timed data alike for every type, so a subtitle fragment that was late held back audio and video. A dry sparse track makes the loop wait only when no other output remains, which is a presentation of sparse data, and buffering levels leave sparse tracks out. When the other outputs have ended, a dry sparse track ends with them and its stream stops, so a subtitle request still out does not hold back the element's end.
@@ -810,7 +821,7 @@ The last playlist of a live stream, the one that gains `EXT-X-ENDLIST`, continue
 
 ## gst-plugins-base-playbin3-remove-text-output.patch
 
-**Target:** gst-plugins-base 1.28.7, `gst/playback/gstplaysink.c`, `gst/playback/gstplaybin3.c`
+**Target:** gst-plugins-base 1.28.10, `gst/playback/gstplaysink.c`, `gst/playback/gstplaybin3.c`
 **Applied to:** libgstplayback
 
 The player selects a text stream only while its track is showing or hidden, so playbin3 removes the text output of a running pipeline when captions go off.
@@ -821,14 +832,36 @@ The player selects a text stream only while its track is showing or hidden, so p
 
 ## gst-plugins-good-adaptivedemux2-hls-pkcs7-padding.patch
 
-**Target:** gst-plugins-good 1.28.7, `ext/adaptivedemux2/hls/gsthlsdemux-stream.c`
+**Target:** gst-plugins-good 1.28.10, `ext/adaptivedemux2/hls/gsthlsdemux-stream.c`
 **Applied to:** libgstadaptivedemux2 (`hlsdemux2`), after the sparse text patch
 
-Backport from gst-plugins-good's main branch. The last byte of a decrypted fragment sized its PKCS7 padding unchecked, so a bad byte or an empty buffer could wrap the size given to `gst_buffer_resize`. A fragment with a padding byte of 0, or above the block size or the buffer, is rejected with a flow error, and this port also posts a decrypt error, or ends a text-only stream as a failed download does. Upstream's flow error alone stops the stream and leaves playback stalled with nothing reported.
+hlsdemux2 rejects a decrypted fragment whose PKCS7 padding byte is 0, or above the block size or the buffer, with a flow error. The patch also posts a decrypt error for it, or ends a text-only stream as a failed download does. The flow error alone stops the stream and leaves playback stalled with nothing reported.
+
+## gst-plugins-good-adaptivedemux2-hls-empty-playlist.patch
+
+**Target:** gst-plugins-good 1.28.10, `ext/adaptivedemux2/hls/gsthlsdemux-playlist-loader.c`
+**Applied to:** libgstadaptivedemux2 (`hlsdemux2`), after the PKCS7 padding patch
+
+A transfer that ends without data, an empty 200 response or a zero-byte file, completes its request with no buffer: `on_read_ready` goes to `finish_transfer` on a read of 0 bytes without adding one, and an element transfer ends the same way on an EOS without data. The playlist loader's `on_download_complete` asserts the buffer, which aborts the process. The patch sends a completed download without a buffer to `handle_download_error`, so the loader retries and, after `max-retries`, reports the playlist as failed: a variant falls back to another variant or posts "Could not update any variant playlist". `tests/hls-uri-source-transfers/run.sh empty-playlist` covers it.
+
+## gst-plugins-good-adaptivedemux2-stop-streams-before-pad-deactivation.patch
+
+**Target:** gst-plugins-good 1.28.10, `ext/adaptivedemux2/gstadaptivedemux.c`, `gstadaptivedemux-stream.c`, `hls/gsthlsdemux.c`
+**Applied to:** libgstadaptivedemux2 (`hlsdemux2`), after the empty playlist patch
+
+`gst_hls_demux_process_initial_manifest` waits in `gst_adaptive_demux2_stream_wait_prepared()` for the first variant playlist. It runs in the sink pad's event function, on the thread that delivered the manifest, which holds the pad's stream lock. `gst_adaptive_demux_change_state` stops the streams, which wakes that wait, after the parent class's PAUSED to READY, and the parent class deactivates the sink pad, which takes the stream lock. A state change to READY while the first variant playlist is loading therefore waits for it, and never returns when the playlist fails, is refused or is empty. The patch also stops the streams before the parent class's state change, after `running` is cleared, and makes the wait follow `running` under the stream's prepare lock:
+
+- `gst_adaptive_demux2_stream_stop_default` and the lost-sync stop in `gst_adaptive_demux2_stream_load_a_fragment` write `STOPPED` and broadcast the prepare condition with the prepare lock held, as `gst_adaptive_demux2_stream_mark_prepared` does.
+- `gst_adaptive_demux2_stream_wait_prepared` waits only while the demuxer is running, and answers FALSE when it is not.
+- `gst_hls_demux_wait_for_variant_playlist` checks for a stopped stream and a demuxer that is not running, and sets `WAITING_PREPARE`, with the prepare lock held.
+
+A thread that checked `running` before it cleared holds the prepare lock until it sleeps, so the stop, which takes that lock for every stream of every period (streams join a period under the tracks lock the stop holds), finds it asleep and wakes it. A thread that checks afterwards does not wait, whatever a concurrent writer leaves in the stream's state, so a manifest that reaches the demuxer during the state change returns. The prepare lock is innermost: it is held over the state write, the check and the condition only, under the tracks, scheduler or manifest lock of the caller.
+
+`tests/hls-uri-source-transfers/run.sh` ends its `remote-file`, `manifest-scheme` and `empty-playlist` cases with the wait in place, and its `teardown-manifest` case delivers the manifest after the streams stop.
 
 ## dav1d-nasm-depfile.patch
 
-**Target:** dav1d 1.4.3, `meson.build`
+**Target:** dav1d 1.5.5, `meson.build`
 
 dav1d's nasm generator names a depfile with `-MF` and no `-M`, `-MG` or `-MD`, and nasm 2.16 writes
 dependencies only under one of those, so ninja records none for any assembly object and an edit to
@@ -837,7 +870,7 @@ meson declares.
 
 ## gst-plugins-good-deinterlace-nasm-depfile.patch
 
-**Target:** gst-plugins-good 1.28.7, `gst/deinterlace/meson.build`
+**Target:** gst-plugins-good 1.28.10, `gst/deinterlace/meson.build`
 
 The deinterlace plug-in assembles `x86/yadif.asm` with no depfile, so ninja records nothing of the
 files it `%include`s. The generator declares one and passes nasm `-MQ`/`-MD` to write it.

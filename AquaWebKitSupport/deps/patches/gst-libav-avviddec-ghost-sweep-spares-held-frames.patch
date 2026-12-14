@@ -1,0 +1,34 @@
+# gst_ffmpegviddec_video_frame ends by discarding "ghost" frames: frames that precede the
+# output frame in decoding order and carry GST_VIDEO_CODEC_FRAME_FLAG_DECODE_ONLY, the flag
+# gst_ffmpegviddec_handle_frame sets on every incoming frame until FFmpeg requests a buffer
+# for it. gst_ffmpegviddec_get_buffer2 keeps that flag when the input buffer itself is marked
+# GST_BUFFER_FLAG_DECODE_ONLY, as WebKit's MSE source marks every frame between the preceding
+# key frame and a seek target. Such a frame with a buffer, waiting in FFmpeg for its turn in
+# presentation order (an H.264 P frame behind the B frames that reference it), then reads as a
+# ghost: the sweep releases it while FFmpeg still holds it, its own output no longer finds it
+# in the decoder's frame list, so every decode-only frame after it is swept as well, and the
+# next get_buffer2 fails with "Couldn't get codec frame", which ends decoding ("Failed to
+# send data for decoding").
+#
+# The sweep takes a frame for a ghost only while no GstFFMpegVidDecVideoFrame holds it, that
+# is, while it has no codec frame data: gst_ffmpegviddec_video_frame_take_frame attaches that
+# data when get_buffer2 hands the frame to its picture, and releases the frame when the last
+# picture holding it is freed.
+#
+# Applied by build_deps with patch -p1 after the UT Video patch.
+--- a/ext/libav/gstavviddec.c
++++ b/ext/libav/gstavviddec.c
+@@ -2302,7 +2302,12 @@
+       if (tmp == output_frame)
+         old = FALSE;
+ 
+-      if (old && GST_VIDEO_CODEC_FRAME_IS_DECODE_ONLY (tmp)) {
++      /* A frame FFmpeg has requested a buffer for is held by its
++       * GstFFMpegVidDecVideoFrame, which carries the codec frame data. It keeps
++       * the decode-only flag when its input buffer was marked as such, and is
++       * released with that buffer */
++      if (old && GST_VIDEO_CODEC_FRAME_IS_DECODE_ONLY (tmp)
++          && gst_video_codec_frame_get_user_data (tmp) == NULL) {
+         GST_LOG_OBJECT (dec,
+             "discarding ghost frame %p (#%d) PTS:%" GST_TIME_FORMAT " DTS:%"
+             GST_TIME_FORMAT, tmp, tmp->system_frame_number,

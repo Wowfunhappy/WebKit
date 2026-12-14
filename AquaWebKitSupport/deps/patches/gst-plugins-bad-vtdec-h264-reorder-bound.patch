@@ -2,7 +2,7 @@
 
 --- a/sys/applemedia/vtdec.c
 +++ b/sys/applemedia/vtdec.c
-@@ -2109,7 +2109,20 @@
+@@ -2086,7 +2086,20 @@
      max_dpb_size = GST_VTDEC_DPB_MAX_SIZE;
    }
  

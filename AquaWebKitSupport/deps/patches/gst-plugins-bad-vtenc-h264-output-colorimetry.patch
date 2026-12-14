@@ -13,7 +13,7 @@
  #include <sys/sysctl.h>
  
  #define VTENC_DEFAULT_BITRATE     0
-@@ -1155,12 +1156,77 @@
+@@ -1172,12 +1173,77 @@
  }
  
  static gboolean
@@ -91,7 +91,7 @@
  
    caps = gst_pad_get_pad_template_caps (GST_VIDEO_ENCODER_SRC_PAD (self));
    caps = gst_caps_make_writable (caps);
-@@ -1233,6 +1299,9 @@
+@@ -1251,6 +1317,9 @@
              codec_data[2] & ~0xDF;
          sps[2] = codec_data[3];
          gst_codec_utils_h264_caps_set_level_and_profile (caps, sps, 3);
@@ -101,7 +101,7 @@
        }
  
        gst_buffer_unref (codec_data_buf);
-@@ -1252,6 +1321,8 @@
+@@ -1270,6 +1339,8 @@
    state =
        gst_video_encoder_set_output_state (GST_VIDEO_ENCODER_CAST (self), caps,
        self->input_state);

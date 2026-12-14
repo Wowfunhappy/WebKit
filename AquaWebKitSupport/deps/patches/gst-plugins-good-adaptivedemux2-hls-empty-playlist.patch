@@ -1,0 +1,23 @@
+# A playlist download that completes without data, an empty response body or a zero-byte
+# file, leaves its request complete with no buffer, and the playlist loader asserts one.
+# The loader treats it as a failed download: it retries, and reports the error after the
+# retries.
+#
+# Applied by build_deps with patch -p1 after the PKCS7 padding patch.
+--- a/ext/adaptivedemux2/hls/gsthlsdemux-playlist-loader.c
++++ b/ext/adaptivedemux2/hls/gsthlsdemux-playlist-loader.c
+@@ -551,8 +551,12 @@
+ 
+   GstBuffer *buf = download_request_take_buffer (download);
+ 
+-  /* there should be a buf if there wasn't an error (handled above) */
+-  g_assert (buf);
++  /* A download that completed without data carries no playlist */
++  if (buf == NULL) {
++    GST_WARNING_OBJECT (pl, "Playlist download for URI %s is empty",
++        download->uri);
++    goto error_retry_out;
++  }
+ 
+   gchar *playlist_data = gst_hls_buf_to_utf8_text (buf);
+   gst_buffer_unref (buf);
