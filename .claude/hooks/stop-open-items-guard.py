@@ -32,6 +32,15 @@ PATTERNS = [
     r"\bI(?:'ll| will) leave\b",
     r"\bseparate (?:issue|bug|change|task)\b",
     r"\bdefer(?:red|ring)?\b",
+    # Admitting a finding was not pursued: "I haven't investigated it yet", "didn't look into", "hasn't been fixed".
+    r"\b(?:have|has|had|did|do|does)(?:n['\u2019]t| not)(?: yet| been)? (?:investigat|look(?:ed)? into|dig|dug|fix|root[- ]caus|debug|chas|pursu|examin|analy[sz]|address|tackl|track(?:ed)? down)\w*",
+    r"\b(?:haven['\u2019]t|hasn['\u2019]t|didn['\u2019]t|have not|has not|did not)\b[^.\n]{0,60}\byet\b",
+    r"\byet to (?:be )?(?:investigat|look|fix|root[- ]caus|debug|examin)\w*",
+    r"\bun(?:investigated|explored|examined|explained|diagnosed)\b",
+    r"\b(?:I['\u2019]ll|I will|I['\u2019]m going to|going to) (?:investigate|look into|dig into|fix|chase|root[- ]cause|debug)\b",
+    r"\b(?:cause|root cause|reason)\b[^.\n]{0,40}\b(?:still |remains? )?(?:unknown|unclear|unexplained|a mystery)\b",
+    r"\bstill (?:unknown|unclear|unexplained)\b",
+    r"\bno (?:evidence|data) (?:remains|left|survives)\b",
 ]
 
 CASE_SENSITIVE = {r"\bOPEN\b", r"\bTODO\b"}
