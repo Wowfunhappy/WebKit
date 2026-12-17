@@ -520,6 +520,7 @@ static inline bool isWKContentAnchorBottom(WKContentAnchor x)
     // configuration createNewPage() prepared for it (window features, opened main-frame name, opener,
     // initial sandbox flags and referrer policy), as a configuration-based client would.
     RefPtr<API::PageConfiguration> configuration = WebKit::WebPageProxy::takeConfigurationOfPageBeingOpened();
+    bool hostsPageBeingOpened = !!configuration;
     if (!configuration) {
         configuration = API::PageConfiguration::create();
         // A C API page shares its context's visited links, which WKContextAddVisitedLink writes, as in
@@ -541,11 +542,13 @@ static inline bool isWKContentAnchorBottom(WKContentAnchor x)
         configuration->setPageGroup(WTF::move(pageGroup));
     }
 
-    // relatedToPage places this page and each of its navigations in its related page's current WebProcess,
-    // as WebKit 537 did. Safari's SearchableWKView passes the current tab's page for Reader and for its
-    // offscreen article and archive views: the reader page's injected-bundle controller resolves the browser page's
-    // article finder in-process (ReaderWebProcessController::originalArticleFinder walks a same-process
-    // WKBundlePage link), and the extracted article DOM node is adopted across the two pages.
+    // relatedToPage places this page in its related page's WebProcess. Safari's SearchableWKView passes the
+    // current tab's page for Reader and for its offscreen article and archive views, which keep each of their
+    // navigations in that page's current process, as WebKit 537 did: the reader page's injected-bundle
+    // controller resolves the browser page's article finder in-process (ReaderWebProcessController::
+    // originalArticleFinder walks a same-process WKBundlePage link), and the extracted article DOM node is
+    // adopted across the two pages. It also passes the opener for a tab a page opens, whose navigations
+    // choose their process as any tab's do.
     if (relatedPage)
         configuration->setRelatedPage(protect(WebKit::toImpl(relatedPage)));
 
@@ -569,7 +572,7 @@ static inline bool isWKContentAnchorBottom(WKContentAnchor x)
     self = [self initWithFrame:frame processPool:*WebKit::toImpl(contextRef) configuration:configuration.releaseNonNull()];
     if (self && relatedPageForLaunch)
         pageConfiguration->setRelatedPage(WeakPtr { *relatedPageForLaunch });
-    if (self && relatedPage)
+    if (self && relatedPage && !hostsPageBeingOpened)
         _wkState->page->setAlwaysUseRelatedPageProcess();
     return self;
 }
