@@ -111,7 +111,9 @@
 // controller without creating one, as WebViewImpl::gestureController() does.
 @interface NSView (WKViewAquaWebKitGestureController)
 - (WebKit::ViewGestureController *)_wkExistingGestureController;
+- (void)_wkDropGestureController;
 - (void)_wkClearPromisedImageDragData;
+- (void)_wk_windowDidChangeScreen:(NSNotification *)notification;
 @end
 #endif
 // The pieces navigator.clipboard's permission menu needs (see requestDOMPasteAccess).
@@ -359,6 +361,8 @@ public:
     // The popovers and panels anchored to page content, dismissed together when
     // the content under them goes away (WebViewImpl::dismissContentRelativeChildWindowsFromViewOnly).
     void dismissContentRelativeChildWindows();
+    // WKWebView's -_web_dismissContentRelativeChildWindowsWithAnimation:.
+    void dismissContentRelativeChildWindowsWithAnimation(bool animate);
 
     // -[WKView shareSheetDidDismiss:] calls this back, as WKWebView does WebViewImpl's.
     void shareSheetDidDismiss(WKShareSheet *);
@@ -418,7 +422,9 @@ private:
     // current window can display (see the implementation comment).
     LayerHostingMode viewLayerHostingMode() final;
 #endif
+    void processWillSwap() final;
     void processDidExit() final;
+    void handleProcessSwapOrExit();
     // Give the WebContent pid's remote-UI registration back when the page closes,
     // as WebViewImpl does from the same hook — otherwise a closed page whose view outlives it leaks it.
     void pageClosed() final;
@@ -429,6 +435,7 @@ private:
     void decidePolicyForGeolocationPermissionRequest(WebFrameProxy&, const FrameInfoData&, Function<void(bool)>&) final;
 #endif
     void didCommitLoadForMainFrame(const String& mimeType, bool useCustomContentProvider) final;
+    void pageDidScroll(const WebCore::IntPoint&) final;
 #if ENABLE(PDF_HUD)
     void createPDFHUD(PDFPluginIdentifier, WebCore::FrameIdentifier, const WebCore::IntRect&) final;
 #endif
@@ -1130,11 +1137,30 @@ void AquaWebKitPageClient::requestScroll(const WebCore::FloatPoint& scrollPositi
 { }
 WebCore::FloatPoint AquaWebKitPageClient::viewScrollPosition()
 { return { }; }
+// WebViewImpl::handleProcessSwapOrExit, for what a WKView has. The remote accessibility element
+// names the outgoing process, so it is dropped and the pid unregistered.
+void AquaWebKitPageClient::handleProcessSwapOrExit()
+{
+    dismissContentRelativeChildWindowsWithAnimation(true);
+    if (m_page)
+        m_page->closeSharedPreviewPanelIfNecessary();
+
+    notifyInputContextAboutDiscardedComposition();
+
+    [m_view _aquaWebKitUpdateRemoteAccessibilityRegistration:NO];
+
+    hideDOMPasteMenuWithResult(WebCore::DOMPasteAccessResponse::DeniedForGesture);
+}
+void AquaWebKitPageClient::processWillSwap()
+{
+    handleProcessSwapOrExit();
+    if (RefPtr gestureController = [m_view _wkExistingGestureController])
+        gestureController->disconnectFromProcess();
+}
 void AquaWebKitPageClient::processDidExit()
 {
-    // The remote accessibility element names the process that just exited, so
-    // drop it and unregister the pid, as WebViewImpl does from the same hook.
-    [m_view _aquaWebKitUpdateRemoteAccessibilityRegistration:NO];
+    handleProcessSwapOrExit();
+    [m_view _wkDropGestureController];
 }
 void AquaWebKitPageClient::pageClosed()
 {
@@ -1142,10 +1168,14 @@ void AquaWebKitPageClient::pageClosed()
 }
 void AquaWebKitPageClient::didRelaunchProcess()
 {
-    // A relaunched WebContent process has a fresh accessibility root and knows
-    // nothing about this view, so re-send the UI-process tokens (upstream's didRelaunchProcess does
-    // exactly this).
+    // WebViewImpl::didRelaunchProcess: the gesture controller reconnects, and the relaunched WebContent
+    // process, which has a fresh accessibility root and no display ID, gets the UI-process tokens and
+    // the window's screen.
+    if (RefPtr gestureController = [m_view _wkExistingGestureController])
+        gestureController->connectToProcess();
+
     [m_view _aquaWebKitRegisterUIProcessAccessibilityTokens];
+    [m_view _wk_windowDidChangeScreen:nil];
 }
 void AquaWebKitPageClient::preferencesDidChange()
 { }
@@ -1165,8 +1195,15 @@ void AquaWebKitPageClient::decidePolicyForGeolocationPermissionRequest(WebFrameP
 // WKWebView layout-mode SPI and the hasScrolledContentsUnderTitlebar KVO, neither of which a WKView has.
 void AquaWebKitPageClient::didCommitLoadForMainFrame(const String&, bool)
 {
-    dismissContentRelativeChildWindows();
+    dismissContentRelativeChildWindowsWithAnimation(true);
     [m_view _wkClearPromisedImageDragData];
+}
+// Whatever is anchored to the page's content goes away when the page scrolls. -[WKView scrollWheel:]
+// dismisses it as a phased scroll gesture begins; wheels without gesture phases, the keyboard and
+// the scroll bars scroll the page with no such event.
+void AquaWebKitPageClient::pageDidScroll(const WebCore::IntPoint&)
+{
+    dismissContentRelativeChildWindows();
 }
 #if ENABLE(PDF_HUD)
 void AquaWebKitPageClient::createPDFHUD(PDFPluginIdentifier, WebCore::FrameIdentifier, const WebCore::IntRect&)
@@ -1979,9 +2016,16 @@ void AquaWebKitPageClient::dismissContentRelativeChildWindows()
     dismissCorrectionPanel(WebCore::ReasonForDismissingAlternativeText::Ignored);
 }
 
+void AquaWebKitPageClient::dismissContentRelativeChildWindowsWithAnimation(bool animate)
+{
+    if (m_page)
+        m_page->clearTextIndicatorWithAnimation(animate ? WebCore::TextIndicatorDismissalAnimation::FadeOut : WebCore::TextIndicatorDismissalAnimation::None);
+    dismissContentRelativeChildWindows();
+}
+
 void AquaWebKitPageClient::navigationGestureDidBegin()
 {
-    dismissContentRelativeChildWindows();
+    dismissContentRelativeChildWindowsWithAnimation(true);
 }
 void AquaWebKitPageClient::navigationGestureWillEnd(bool willNavigate, WebBackForwardListItem&)
 { }
@@ -2296,6 +2340,11 @@ bool aquaWebKitPageClientWindowOcclusionDetectionEnabled(PageClient& client)
 void aquaWebKitPageClientShareSheetDidDismiss(PageClient& client, WKShareSheet *shareSheet)
 {
     static_cast<AquaWebKitPageClient&>(client).shareSheetDidDismiss(shareSheet);
+}
+
+void aquaWebKitPageClientDismissContentRelativeChildWindows(PageClient& client, bool animate)
+{
+    static_cast<AquaWebKitPageClient&>(client).dismissContentRelativeChildWindowsWithAnimation(animate);
 }
 
 #if ENABLE(FULLSCREEN_API)

@@ -852,39 +852,22 @@ void FindController::drawRect(PageOverlay&, GraphicsContext& graphicsContext, co
         auto findIndicatorRect = protect(selectedFrame->view())->contentsToRootView(enclosingIntRect(protect(selectedFrame->selection())->selectionBounds(FrameSelection::ClipToVisibleContent::No)));
 
         if (findIndicatorRect != m_findIndicator->rect()) {
-            // AQUAWEBKIT: the indicator goes away only when the *view* scrolled out from under it
-            // (537's behaviour). When the scroll position is unchanged the page merely reflowed
-            // beneath a settled find (content shifting right after the find scrolls), and the handler
-            // re-snapshots instead of hiding (#85).
-            bool viewDidScroll = protect(selectedFrame->view())->scrollPosition() != m_findIndicator->scrollPositionWhenShown();
             // We are underneath painting, so it's not safe to mutate the layer tree synchronously.
-            // callOnMainRunLoop([weakWebPage = WeakPtr { m_webPage }] {
-            callOnMainRunLoop([weakWebPage = WeakPtr { m_webPage }, viewDidScroll] { // AQUAWEBKIT: carries viewDidScroll.
+            callOnMainRunLoop([weakWebPage = WeakPtr { m_webPage }] {
                 if (!weakWebPage)
                     return;
-                // AQUAWEBKIT: carries viewDidScroll.
-                // weakWebPage->findController().didScrollAffectingFindIndicatorPosition();
-                weakWebPage->findController().didScrollAffectingFindIndicatorPosition(viewDidScroll);
+                weakWebPage->findController().didScrollAffectingFindIndicatorPosition();
             });
         }
     }
 }
 
-// AQUAWEBKIT: takes viewDidScroll (see drawRect).
-// void FindController::didScrollAffectingFindIndicatorPosition()
-void FindController::didScrollAffectingFindIndicatorPosition(bool viewDidScroll)
+void FindController::didScrollAffectingFindIndicatorPosition()
 {
-    // AQUAWEBKIT: re-snapshot the indicator at its new position when the page reflowed under an
-    // unmoved viewport, so the current match keeps its highlight; a genuine scroll still hides it,
-    // as stock Mavericks does (#85).
-    // if (m_findIndicator->shouldHideOnScroll())
-    //     m_findIndicator->hide();
-    // else
-    //     m_findIndicator->update(frameWithSelection(protect(m_webPage->corePage())), true, false);
-    if (viewDidScroll && m_findIndicator->shouldHideOnScroll())
+    if (m_findIndicator->shouldHideOnScroll())
         m_findIndicator->hide();
-    else // AQUAWEBKIT: upstream passes `true` for isShowingOverlay; ask the controller instead.
-        m_findIndicator->update(frameWithSelection(protect(m_webPage->corePage())), isShowingOverlay(), false);
+    else
+        m_findIndicator->update(frameWithSelection(protect(m_webPage->corePage())), true, false);
 }
 
 bool FindController::mouseEvent(PageOverlay&, const PlatformMouseEvent& mouseEvent)

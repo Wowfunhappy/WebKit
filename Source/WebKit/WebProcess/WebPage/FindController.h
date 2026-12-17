@@ -114,9 +114,7 @@ private:
     unsigned markMatches(const String&, OptionSet<FindOptions>, unsigned maxMatchCount, unsigned cueMatchCount);
     unsigned getMatchCount(const String&, OptionSet<FindOptions>, unsigned maxMatchCount, unsigned cueMatchCount);
     void NODELETE updateMatchIndex(unsigned matchCount, OptionSet<FindOptions>);
-    // AQUAWEBKIT: distinguish scrolling from reflow when positioning the find indicator.
-    // void didScrollAffectingFindIndicatorPosition();
-    void didScrollAffectingFindIndicatorPosition(bool viewDidScroll);
+    void didScrollAffectingFindIndicatorPosition();
 
     RefPtr<WebCore::LocalFrame> frameWithSelection(WebCore::Page*);
 

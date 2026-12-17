@@ -1862,7 +1862,7 @@ void WebPageProxy::setTextIndicator(RefPtr<WebCore::TextIndicator>&& textIndicat
 
     // AQUAWEBKIT: -present runs for every transition, including None. -updateWithFrame:…updatingIndicator:NO
     // sets each bounce layer's opacity to 0 and only -present sets it back to 1; for None it adds no animation.
-    // A re-snapshot after the page reflows (#85), FindController::redraw and deviceScaleFactorDidChange use None.
+    // FindController::redraw and deviceScaleFactorDidChange use None.
     // if (m_textIndicator->presentationTransition() != WebCore::TextIndicatorPresentationTransition::None)
     //     [m_textIndicatorLayer present];
     [m_textIndicatorLayer present];

@@ -98,6 +98,7 @@
 #import <WebCore/LocalizedStrings.h>
 #import <WebCore/Pasteboard.h>
 #import <WebCore/PasteboardCustomData.h>
+#import <WebCore/PlatformScreen.h>
 #import <WebCore/PromisedAttachmentInfo.h>
 #import <pal/spi/mac/NSPasteboardSPI.h>
 #import "APIAttachment.h"
@@ -168,6 +169,7 @@ void aquaWebKitPageClientViewDidChangeBackingProperties(PageClient&);
 void setAquaWebKitPageClientWindowOcclusionDetectionEnabled(PageClient&, bool);
 bool aquaWebKitPageClientWindowOcclusionDetectionEnabled(PageClient&);
 void aquaWebKitPageClientShareSheetDidDismiss(PageClient&, WKShareSheet *);
+void aquaWebKitPageClientDismissContentRelativeChildWindows(PageClient&, bool animate);
 #if ENABLE(FULLSCREEN_API)
 NSView *aquaWebKitPageClientFullScreenPlaceholderView(PageClient&);
 #endif
@@ -1454,6 +1456,12 @@ static void followSafariTrackingPreventionForQuickLookPreviews()
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
 
+    // WebViewImpl::viewDidMoveToWindow, for a view leaving its window.
+    if (![self window]) {
+        aquaWebKitPageClientDismissContentRelativeChildWindows(*_wkState->pageClient, false);
+        _wkState->page->closeSharedPreviewPanelIfNecessary();
+    }
+
     WebKit::LegacyExtensionHiddenTabs::singleton().webViewDidMoveToWindow(*_wkState->page, [self window]);
 
     // propagate the window's backing scale to the page so it renders at the
@@ -1654,11 +1662,7 @@ static void followSafariTrackingPreventionForQuickLookPreviews()
 - (void)_wk_windowDidChangeScreen:(NSNotification *)notification
 {
     UNUSED_PARAM(notification);
-    NSScreen *screen = [[self window] screen] ?: [NSScreen mainScreen];
-    CGDirectDisplayID displayID = [[[screen deviceDescription] objectForKey:@"NSScreenNumber"] unsignedIntValue];
-    if (!displayID)
-        displayID = CGMainDisplayID();
-    _wkState->page->windowScreenDidChange(displayID);
+    _wkState->page->windowScreenDidChange(WebCore::displayID([[self window] screen]));
 }
 
 // the hosting window's occlusion state changed — recompute visibility,
@@ -2232,16 +2236,15 @@ static bool wkHandleLegacyFilesPasteboard(id<NSDraggingInfo> draggingInfo, Box<W
 // forward scroll-wheel NSEvents into the page.
 - (void)scrollWheel:(NSEvent *)event
 {
+    if (event.phase == NSEventPhaseBegan)
+        aquaWebKitPageClientDismissContentRelativeChildWindows(*_wkState->pageClient, false);
+
     WebKit::NativeWebWheelEvent webEvent(event, self);
 
     // give the two-finger back/forward swipe first refusal, exactly as
     // WebViewImpl::scrollWheel does — these are the wheel events that drive the swipe.
-    if (_wkState->allowsBackForwardNavigationGestures) {
-        if (auto *gestureController = [self _wkEnsureGestureController]) {
-            if (gestureController->handleScrollWheelEvent(webEvent))
-                return;
-        }
-    }
+    if (_wkState->allowsBackForwardNavigationGestures && protect(*[self _wkEnsureGestureController])->handleScrollWheelEvent(webEvent))
+        return;
 
     _wkState->page->handleNativeWheelEvent(webEvent);
 }
@@ -2728,6 +2731,12 @@ WEBCORE_COMMAND(yankAndSelect)
     return _wkState->gestureController.get();
 }
 
+// WebViewImpl::processDidExit releases the controller; the next gesture creates one for the new process.
+- (void)_wkDropGestureController
+{
+    _wkState->gestureController = nullptr;
+}
+
 // ported from WebViewImpl::ensureGestureController.
 - (WebKit::ViewGestureController *)_wkEnsureGestureController
 {
@@ -2762,6 +2771,8 @@ WEBCORE_COMMAND(yankAndSelect)
     if (magnification <= 0 || std::isnan(magnification) || std::isinf(magnification))
         [NSException raise:NSInvalidArgumentException format:@"Magnification should be a positive number"];
 
+    aquaWebKitPageClientDismissContentRelativeChildWindows(*_wkState->pageClient, false);
+
     _wkState->page->scalePageInViewCoordinates(magnification, WebCore::roundedIntPoint(WebCore::FloatPoint(point)));
 }
 
@@ -2770,6 +2781,8 @@ WEBCORE_COMMAND(yankAndSelect)
 {
     if (magnification <= 0 || std::isnan(magnification) || std::isinf(magnification))
         [NSException raise:NSInvalidArgumentException format:@"Magnification should be a positive number"];
+
+    aquaWebKitPageClientDismissContentRelativeChildWindows(*_wkState->pageClient, false);
 
     WebCore::FloatPoint viewCenter(NSMidX([self bounds]), NSMidY([self bounds]));
     _wkState->page->scalePageInViewCoordinates(magnification, WebCore::roundedIntPoint(viewCenter));
@@ -2798,8 +2811,9 @@ WEBCORE_COMMAND(yankAndSelect)
         return;
     }
 
-    if (auto *gestureController = [self _wkEnsureGestureController])
-        gestureController->handleMagnificationGesture(event.magnification, WebEventFactory::phaseForEvent(event), [self convertPoint:[event locationInWindow] fromView:nil]);
+    aquaWebKitPageClientDismissContentRelativeChildWindows(*_wkState->pageClient, false);
+
+    protect(*[self _wkEnsureGestureController])->handleMagnificationGesture(event.magnification, WebEventFactory::phaseForEvent(event), [self convertPoint:[event locationInWindow] fromView:nil]);
 }
 
 // ported from WebViewImpl::smartMagnifyWithEvent (double-tap / two-finger
@@ -2811,8 +2825,9 @@ WEBCORE_COMMAND(yankAndSelect)
         return;
     }
 
-    if (auto *gestureController = [self _wkEnsureGestureController])
-        gestureController->handleSmartMagnificationGesture([self convertPoint:[event locationInWindow] fromView:nil]);
+    aquaWebKitPageClientDismissContentRelativeChildWindows(*_wkState->pageClient, false);
+
+    protect(*[self _wkEnsureGestureController])->handleSmartMagnificationGesture([self convertPoint:[event locationInWindow] fromView:nil]);
 }
 
 // promised-file drags — dragging an image out of a page onto the Finder or the Desktop to save it.
