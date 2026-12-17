@@ -73,13 +73,13 @@
     (subpath "/Library/KerberosPlugins/KerberosFrameworkPlugins"))
 
 ;; Services the base profile names that upstream denies or does not grant. Sleep assertions are taken
-;; by the UI process (WebSleepDisablerClient).
+;; by the UI process (WebSleepDisablerClient). System TCC stays reachable: 10.9's accessibility server
+;; in this process checks each assistive client's grant with com.apple.tccd.system.
 (deny mach-lookup
     (global-name "com.apple.DiskArbitration.diskarbitrationd")
     (global-name "com.apple.FileCoordination")
     (global-name "com.apple.awdd")
     (global-name "com.apple.system.opendirectoryd.api")
-    (global-name "com.apple.tccd.system")
     (global-name "com.apple.PowerManagement.control")
     (global-name "com.apple.audio.SystemSoundServer-OSX")
     (global-name "com.apple.pbs.fetch_services")
