@@ -80,16 +80,21 @@ WebPreferences::WebPreferences(const WebPreferences& other)
     , m_keyPrefix(other.m_keyPrefix)
     , m_globalDebugKeyPrefix(other.m_globalDebugKeyPrefix)
     , m_store(other.m_store)
+    , m_privateBrowsingEnabled(other.m_privateBrowsingEnabled) // AQUAWEBKIT: a copy carries Safari 7's Private Browsing flag, as WebKit 537's store did (#55).
 {
     platformInitializeStore();
 
     if (WebKit::forceSiteIsolationAlwaysOnForTesting)
         setSiteIsolationEnabled(true);
+    if (m_privateBrowsingEnabled) // AQUAWEBKIT: see setPrivateBrowsingEnabled (#55).
+        WebProcessPool::willStartUsingPrivateBrowsing();
 }
 
 WebPreferences::~WebPreferences()
 {
     ASSERT(m_pages.isEmptyIgnoringNullReferences());
+    if (m_privateBrowsingEnabled) // AQUAWEBKIT: see setPrivateBrowsingEnabled (#55).
+        WebProcessPool::willStopUsingPrivateBrowsing();
 }
 
 void WebPreferences::forceSiteIsolationAlwaysOnForTesting()
@@ -153,40 +158,17 @@ void WebPreferences::update()
         page->preferencesDidChange();
 }
 
-// AQUAWEBKIT: Safari 7's global Private Browsing toggle. Each page's next navigation moves it between
-// the default store and this client's ephemeral one (#55).
+// AQUAWEBKIT: Safari 7's Private Browsing toggle. Each page's next navigation moves it between the default
+// store and its context's private session, which lives while any preferences turn Private Browsing on (#55).
 void WebPreferences::setPrivateBrowsingEnabled(bool enabled)
 {
     if (m_privateBrowsingEnabled == enabled)
         return;
     m_privateBrowsingEnabled = enabled;
-
-    // Leaving Private Browsing gives up this client's ownership of its session. Pages still on it keep it
-    // alive until they navigate off, and entering again always starts a new session.
-    if (!enabled)
-        m_privateBrowsingDataStore = nullptr;
-}
-
-// AQUAWEBKIT: the ephemeral session this client's private-browsing pages share, created on first
-// use and never written to disk (#55).
-WebsiteDataStore& WebPreferences::privateBrowsingDataStore()
-{
-    if (!m_privateBrowsingDataStore) {
-        m_privateBrowsingDataStore = WebsiteDataStore::createNonPersistent();
-        // The session this one stands in for while Private Browsing is on carries the cross-site
-        // tracking state the client chose; a session created after that choice starts from it.
-        if (WebsiteDataStore::defaultDataStoreExists())
-            m_privateBrowsingDataStore->setTrackingPreventionEnabled(WebsiteDataStore::defaultDataStore().trackingPreventionEnabled());
-        m_privateBrowsingDataStores.add(*m_privateBrowsingDataStore);
-    }
-    return *m_privateBrowsingDataStore;
-}
-
-// AQUAWEBKIT: whether a page's store is one of this client's private sessions, current or one a page
-// still holds from an earlier Private Browsing interval (#55).
-bool WebPreferences::isPrivateBrowsingDataStore(const WebsiteDataStore& websiteDataStore) const
-{
-    return m_privateBrowsingDataStores.contains(websiteDataStore);
+    if (enabled)
+        WebProcessPool::willStartUsingPrivateBrowsing();
+    else
+        WebProcessPool::willStopUsingPrivateBrowsing();
 }
 
 void WebPreferences::startBatchingUpdates()

@@ -5803,15 +5803,23 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
 #endif
 
     // AQUAWEBKIT: Safari 7's private-browsing preference selects the navigation's target store, as website policies do.
-    // ProvisionalPageProxy owns the target registration until commit transfers it to this page.
+    // ProvisionalPageProxy owns the target registration until commit transfers it to this page. A page that always
+    // uses its related page's process navigates into the session of that page's current process, the process
+    // WebProcessPool::processForNavigationInternal places it in (#55).
     if (policyAction == PolicyAction::Use && frame.isMainFrame() && m_websiteDataStore.ptr() == websiteDataStore.ptr()) {
-        bool wantPrivate = preferences->privateBrowsingEnabled();
-        bool onClientPrivateStore = preferences->isPrivateBrowsingDataStore(websiteDataStore);
+        Ref processPool = m_configuration->processPool();
         RefPtr<WebsiteDataStore> targetStore;
-        if (wantPrivate && (onClientPrivateStore || websiteDataStore->isPersistent()))
-            targetStore = &preferences->privateBrowsingDataStore();
-        else if (!wantPrivate && onClientPrivateStore)
-            targetStore = &WebsiteDataStore::defaultDataStore();
+        if (m_configuration->relatedPage() && m_alwaysUseRelatedPageProcess) {
+            if (RefPtr relatedPage = WebProcessPool::relatedPageSharingProcess(m_configuration))
+                targetStore = relatedPage->ensureRunningProcess().websiteDataStore();
+        } else {
+            bool wantPrivate = preferences->privateBrowsingEnabled();
+            bool onPrivateStore = processPool->isPrivateBrowsingDataStore(websiteDataStore);
+            if (wantPrivate && (onPrivateStore || websiteDataStore->isPersistent()))
+                targetStore = &processPool->privateBrowsingDataStore();
+            else if (!wantPrivate && onPrivateStore)
+                targetStore = &WebsiteDataStore::defaultDataStore();
+        }
         if (targetStore && targetStore != websiteDataStore.ptr()) {
             websiteDataStore = *targetStore;
             processSwapRequestedByClient = ProcessSwapRequestedByClient::Yes;

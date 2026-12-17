@@ -34,8 +34,6 @@
 #include <wtf/WeakHashSet.h>
 #include <wtf/WeakPtr.h>
 
-namespace WebKit { class WebsiteDataStore; } // AQUAWEBKIT: the per-client Private Browsing session (#55).
-
 #define DECLARE_PREFERENCE_GETTER_AND_SETTERS(KeyUpper, KeyLower, TypeName, Type, DefaultValue, HumanReadableName, HumanReadableDescription) \
     void set##KeyUpper(const Type& value); \
     void delete##KeyUpper(); \
@@ -67,14 +65,10 @@ public:
     void addPage(WebPageProxy&);
     void removePage(WebPageProxy&);
 
-    // AQUAWEBKIT: Safari 7's global Private Browsing toggle (WKPreferencesSet/GetPrivateBrowsingEnabled), which
-    // puts each page on a shared ephemeral WebsiteDataStore. (#55)
+    // AQUAWEBKIT: Safari 7's Private Browsing toggle (WKPreferencesSet/GetPrivateBrowsingEnabled), which puts each
+    // page on its context's private session (WebProcessPool::privateBrowsingDataStore). (#55)
     void setPrivateBrowsingEnabled(bool);
     bool privateBrowsingEnabled() const { return m_privateBrowsingEnabled; }
-    // The ephemeral session every page under these preferences shares while Private Browsing is on.
-    WebsiteDataStore& privateBrowsingDataStore();
-    // Recognises a page on any of this client's private sessions without creating one.
-    bool isPrivateBrowsingDataStore(const WebsiteDataStore&) const;
 
     const WebPreferencesStore& store() const LIFETIME_BOUND { return m_store; }
 
@@ -161,11 +155,6 @@ private:
 
     WeakHashSet<WebPageProxy> m_pages;
     bool m_privateBrowsingEnabled { false }; // AQUAWEBKIT: see setPrivateBrowsingEnabled (#55).
-    // AQUAWEBKIT: see privateBrowsingDataStore (#55). The RefPtr owns the session while Private Browsing
-    // is on. The set names every private session of this client that a page still holds; each dies with
-    // the last page on it.
-    RefPtr<WebsiteDataStore> m_privateBrowsingDataStore;
-    WeakHashSet<WebsiteDataStore> m_privateBrowsingDataStores;
     unsigned m_updateBatchCount { 0 };
     bool m_needUpdateAfterBatch { false };
 

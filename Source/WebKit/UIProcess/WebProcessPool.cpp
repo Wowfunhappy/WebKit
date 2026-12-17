@@ -213,6 +213,55 @@ Vector<Ref<WebProcessPool>> WebProcessPool::allProcessPools()
     });
 }
 
+// AQUAWEBKIT: the number of preferences with Safari 7's Private Browsing on (#55).
+static unsigned privateBrowsingPreferencesCount;
+
+void WebProcessPool::willStartUsingPrivateBrowsing()
+{
+    ++privateBrowsingPreferencesCount;
+}
+
+// AQUAWEBKIT: when the last preferences turn Private Browsing off, each context gives up its session (#55). Pages
+// still on it keep it alive until they navigate off, and turning Private Browsing on again starts a new one.
+void WebProcessPool::willStopUsingPrivateBrowsing()
+{
+    ASSERT(privateBrowsingPreferencesCount);
+    if (--privateBrowsingPreferencesCount)
+        return;
+    for (Ref pool : allProcessPools())
+        pool->m_privateBrowsingDataStore = nullptr;
+}
+
+// AQUAWEBKIT: the context's current private session, created on first use and never written to disk (#55).
+WebsiteDataStore& WebProcessPool::privateBrowsingDataStore()
+{
+    if (!m_privateBrowsingDataStore) {
+        m_privateBrowsingDataStore = WebsiteDataStore::createNonPersistent();
+        // The session this one stands in for while Private Browsing is on carries the cross-site
+        // tracking state the client chose; a session created after that choice starts from it.
+        if (WebsiteDataStore::defaultDataStoreExists())
+            m_privateBrowsingDataStore->setTrackingPreventionEnabled(WebsiteDataStore::defaultDataStore().trackingPreventionEnabled());
+        m_privateBrowsingDataStores.add(*m_privateBrowsingDataStore);
+    }
+    return *m_privateBrowsingDataStore;
+}
+
+// AQUAWEBKIT: see privateBrowsingDataStore (#55).
+bool WebProcessPool::isPrivateBrowsingDataStore(const WebsiteDataStore& websiteDataStore) const
+{
+    return m_privateBrowsingDataStores.contains(websiteDataStore);
+}
+
+// AQUAWEBKIT: createWebPage's rule for sharing the related page's process; navigations of a page that always uses
+// that process follow the same rule (#55).
+RefPtr<WebPageProxy> WebProcessPool::relatedPageSharingProcess(const API::PageConfiguration& pageConfiguration)
+{
+    RefPtr relatedPage = pageConfiguration.relatedPage();
+    if (!relatedPage || relatedPage->isClosed() || !relatedPage->hasSameGPUAndNetworkProcessPreferencesAs(pageConfiguration) || protect(pageConfiguration.preferences())->siteIsolationEnabled())
+        return nullptr;
+    return relatedPage;
+}
+
 static HashSet<String, ASCIICaseInsensitiveHash>& NODELETE globalURLSchemesWithCustomProtocolHandlers()
 {
     static NeverDestroyed<HashSet<String, ASCIICaseInsensitiveHash>> set;
@@ -1407,7 +1456,8 @@ Ref<WebPageProxy> WebProcessPool::createWebPage(PageClient& pageClient, Ref<API:
         pageConfiguration->setProcessInheritedFromOpener(true);
     } else if (preferredFrameProcess)
         process = preferredFrameProcess->process();
-    else if (relatedPage && !relatedPage->isClosed() && relatedPage->hasSameGPUAndNetworkProcessPreferencesAs(pageConfiguration) && !siteIsolationEnabled) {
+    // else if (relatedPage && !relatedPage->isClosed() && relatedPage->hasSameGPUAndNetworkProcessPreferencesAs(pageConfiguration) && !siteIsolationEnabled) {
+    else if (relatedPageSharingProcess(pageConfiguration)) { // AQUAWEBKIT: see relatedPageSharingProcess (#55).
         // Sharing processes, e.g. when creating the page via window.open().
         process = relatedPage->ensureRunningProcess();
         // We do not support several WebsiteDataStores sharing a single process.
@@ -2351,6 +2401,10 @@ std::tuple<Ref<WebProcessProxy>, RefPtr<SuspendedPageProxy>, ASCIILiteral> WebPr
     if (usesSingleWebProcess() && sourceProcess->websiteDataStore() == dataStore.ptr())
         return { WTF::move(sourceProcess), nullptr, "Single WebProcess mode is enabled"_s };
 
+    // AQUAWEBKIT: the related page's current process. Safari 7's Private Browsing moves a related page to another
+    // process when it changes session, and a page pinned to it follows on its next navigation (#55).
+    if (RefPtr relatedPage = page.alwaysUseRelatedPageProcess() ? relatedPageSharingProcess(pageConfiguration) : nullptr)
+        return { relatedPage->ensureRunningProcess(), nullptr, "Always using related page process"_s };
     if (pageConfiguration->relatedPage() && page.alwaysUseRelatedPageProcess())
         return { WTF::move(sourceProcess), nullptr, "Always using related page process"_s };
 

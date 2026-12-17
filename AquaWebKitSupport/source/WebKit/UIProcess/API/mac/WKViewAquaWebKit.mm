@@ -541,14 +541,18 @@ static inline bool isWKContentAnchorBottom(WKContentAnchor x)
         configuration->setPageGroup(WTF::move(pageGroup));
     }
 
-    // honor relatedToPage — the related page pins this page into the same
-    // WebProcess (WebProcessPool::createWebPage uses relatedPage->ensureRunningProcess()).
-    // Safari's SearchableWKView passes the current tab's page here; Safari Reader depends on it:
-    // the reader page's injected-bundle controller resolves the browser page's article finder
-    // in-process (ReaderWebProcessController::originalArticleFinder walks a same-process
+    // relatedToPage places this page and each of its navigations in its related page's current WebProcess,
+    // as WebKit 537 did. Safari's SearchableWKView passes the current tab's page for Reader and for its
+    // offscreen article and archive views: the reader page's injected-bundle controller resolves the browser page's
+    // article finder in-process (ReaderWebProcessController::originalArticleFinder walks a same-process
     // WKBundlePage link), and the extracted article DOM node is adopted across the two pages.
     if (relatedPage)
         configuration->setRelatedPage(protect(WebKit::toImpl(relatedPage)));
+
+    // A WebProcess hosts one session, so a page sharing its related page's process -- this view's, or the
+    // opener's of a page createNewPage() prepared -- uses that page's current WebsiteDataStore.
+    if (RefPtr related = configuration->relatedPage())
+        configuration->setWebsiteDataStore(&related->websiteDataStore());
 
     // Safari 7 builds this view at a zero frame and places it after this initializer returns, and the
     // WebPage sizes a popup against the view size it is created with, so a createNewPage()-prepared page
@@ -565,6 +569,8 @@ static inline bool isWKContentAnchorBottom(WKContentAnchor x)
     self = [self initWithFrame:frame processPool:*WebKit::toImpl(contextRef) configuration:configuration.releaseNonNull()];
     if (self && relatedPageForLaunch)
         pageConfiguration->setRelatedPage(WeakPtr { *relatedPageForLaunch });
+    if (self && relatedPage)
+        _wkState->page->setAlwaysUseRelatedPageProcess();
     return self;
 }
 

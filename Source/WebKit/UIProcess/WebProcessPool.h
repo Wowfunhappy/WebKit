@@ -176,6 +176,16 @@ public:
 
     static Vector<Ref<WebProcessPool>> allProcessPools();
 
+    // AQUAWEBKIT: Safari 7's Private Browsing session (#55), one per context as in WebKit 537: every page whose
+    // preferences turn Private Browsing on shares it, and it is released once no preferences do.
+    static void willStartUsingPrivateBrowsing();
+    static void willStopUsingPrivateBrowsing();
+    WebsiteDataStore& privateBrowsingDataStore();
+    // Recognises a page on any of this context's private sessions, current or earlier, without creating one.
+    bool isPrivateBrowsingDataStore(const WebsiteDataStore&) const;
+    // AQUAWEBKIT: the related page whose process a page with this configuration is placed in (#55).
+    static RefPtr<WebPageProxy> relatedPageSharingProcess(const API::PageConfiguration&);
+
     template <typename T>
     T* supplement()
     {
@@ -812,6 +822,10 @@ private:
 
     Vector<Ref<WebProcessProxy>> m_processes;
     WeakHashSet<WebProcessProxy> m_prewarmedProcesses;
+    // AQUAWEBKIT: see privateBrowsingDataStore (#55). The RefPtr holds the current session while any preferences
+    // turn Private Browsing on; the set names every private session of this context that a page still holds.
+    RefPtr<WebsiteDataStore> m_privateBrowsingDataStore;
+    WeakHashSet<WebsiteDataStore> m_privateBrowsingDataStores;
 
     bool m_hasUsedSiteIsolation { false };
 
