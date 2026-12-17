@@ -223,6 +223,13 @@ Decoding the alpha layer also exercises a second part of libavcodec's `get_buffe
 
 The A420 frames then take the same path as VP9-with-alpha WebM: gst-libav maps `yuva420p` to `A420`, and playsink's converter produces BGRA for WebKit's sink.
 
+## gst-plugins-good-hlsdemux2-isobmff-incomplete-box.patch
+
+**Target:** `gst-plugins-good-1.28.10`, `ext/adaptivedemux2/hls/gsthlsdemux-util.c`
+**Applied to:** libgstadaptivedemux2 (hlsdemux2)
+
+An HLS stream with fMP4 segments crashed the WebContent process (EXC_BAD_ACCESS in `gst_isoff_parse_box_header`, seen on nytimes.com video). `gst_hlsdemux_handle_content_isobmff` parses a segment's boxes as download progress hands it data, and ignored the result of `gst_byte_reader_get_sub_reader` for `moov` and `moof`: a box only partly downloaded left the sub-reader uninitialized, and the box parser read through it. An incomplete unhandled box was skipped the same way, leaving the reader at its contents to be read as box headers. Each incomplete box now ends the pass with `GST_HLS_PARSER_RESULT_NEED_MORE_DATA`, which the stream answers by keeping the data and parsing it again with the next download. GStreamer 1.29.2 still has the unchecked calls.
+
 ## gst-plugins-base-urisourcebin-reset-parsebin-on-caps-change.patch
 
 **Target:** `gst-plugins-base-1.28.10`, `gst/playback/gsturisourcebin.c`

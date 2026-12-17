@@ -1,0 +1,43 @@
+Subject: hlsdemux2: wait for the rest of an ISOBMFF box before parsing it
+
+gst_hlsdemux_handle_content_isobmff parses each box of a segment as its data
+arrives. A moov or moof box that is only partly downloaded leaves
+gst_byte_reader_get_sub_reader unable to give a sub-reader, and the box parser
+then read the uninitialized one: an invalid read in gst_isoff_parse_box_header.
+Skipping an incomplete unhandled box left the reader at its contents, which
+the loop then read as box headers. Each incomplete box now ends the pass with
+GST_HLS_PARSER_RESULT_NEED_MORE_DATA, so the stream keeps the data and parses
+it again with the next download.
+
+--- a/ext/adaptivedemux2/hls/gsthlsdemux-util.c
++++ b/ext/adaptivedemux2/hls/gsthlsdemux-util.c
+@@ -423,7 +423,8 @@
+       case GST_ISOFF_FOURCC_MOOV:
+       {
+         GstMoovBox *moov;
+-        gst_byte_reader_get_sub_reader (&br, &sub, box_size - header_size);
++        if (!gst_byte_reader_get_sub_reader (&br, &sub, box_size - header_size))
++          goto out;
+         moov = gst_isoff_moov_box_parse (&sub);
+ 
+         if (moov) {
+@@ -443,7 +444,8 @@
+           break;
+         }
+ 
+-        gst_byte_reader_get_sub_reader (&br, &sub, box_size - header_size);
++        if (!gst_byte_reader_get_sub_reader (&br, &sub, box_size - header_size))
++          goto out;
+ 
+         moof = gst_isoff_moof_box_parse (&sub);
+ 
+@@ -487,7 +489,8 @@
+       default:
+         GST_LOG ("Skipping unhandled box %" GST_FOURCC_FORMAT,
+             GST_FOURCC_ARGS (box_type));
+-        gst_byte_reader_skip (&br, box_size - header_size);
++        if (!gst_byte_reader_skip (&br, box_size - header_size))
++          goto out;
+         break;
+     }
+ 

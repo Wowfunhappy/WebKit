@@ -1720,6 +1720,10 @@ if prepare "$d"; then
     ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-good-scaletempo-gap-timing.patch" \
         && patch -p1 < "$HERE/patches/gst-plugins-good-scaletempo-gap-timing.patch" ) \
       || { echo "gst-plugins-good scaletempo gap timing patch failed to apply"; exit 1; }
+    # hlsdemux2: wait for the rest of an ISOBMFF box before parsing it. See patches/README.md.
+    ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-good-hlsdemux2-isobmff-incomplete-box.patch" \
+        && patch -p1 < "$HERE/patches/gst-plugins-good-hlsdemux2-isobmff-incomplete-box.patch" ) \
+      || { echo "gst-plugins-good hlsdemux2 ISOBMFF incomplete-box patch failed to apply"; exit 1; }
     # qtdemux: expose the video track of an ISO/IEC 23008-12 image sequence, whose media handler is
     # 'pict'. See patches/README.md.
     ( cd "$d" && patch -p1 --dry-run < "$HERE/patches/gst-plugins-good-qtdemux-heif-image-sequence.patch" \
