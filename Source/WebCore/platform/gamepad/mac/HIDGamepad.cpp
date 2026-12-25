@@ -35,6 +35,7 @@
 #include "Logging.h"
 #include "LogitechGamepad.h"
 #include "StadiaHIDGamepad.h"
+#include "Xbox360HIDGamepad.h" // AQUAWEBKIT: the HID path maps the wired Xbox 360 controller; see Xbox360HIDGamepad.h.
 #include <IOKit/hid/IOHIDElement.h>
 #include <IOKit/hid/IOHIDUsageTables.h>
 #include <IOKit/hid/IOHIDValue.h>
@@ -62,6 +63,10 @@ std::unique_ptr<HIDGamepad> HIDGamepad::create(IOHIDDeviceRef rawDevice, unsigne
     case Dualshock4_1:
     case Dualshock4_2:
         newGamepad = makeUnique<Dualshock4HIDGamepad>(WTF::move(device), index);
+        break;
+    // AQUAWEBKIT: see Xbox360HIDGamepad.h.
+    case Xbox360:
+        newGamepad = makeUnique<Xbox360HIDGamepad>(WTF::move(device), index);
         break;
     case LogitechF310:
     case LogitechF710:

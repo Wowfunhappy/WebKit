@@ -47,6 +47,7 @@ enum KnownGamepad {
     XboxOne1 = 0x045e02e0,
     XboxOne2 = 0x045e02ea,
     XboxOne3 = 0x045e02fd,
+    Xbox360 = 0x045e028e, // AQUAWEBKIT: wired Xbox 360 controller, mapped by Xbox360HIDGamepad.
 };
 
 } // namespace WebCore

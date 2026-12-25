@@ -420,6 +420,8 @@ set(AQUAWEBKIT_ADDED_COCOA_SOURCES
     "platform/image-decoders/webp/WEBPImageDecoder.cpp"
     # the DualShock 4's standard mapping, which upstream gets from GameController.framework.
     "platform/gamepad/mac/Dualshock4HIDGamepad.cpp"
+    # the wired Xbox 360 controller's standard mapping, a HID gamepad here through the 360Controller driver.
+    "platform/gamepad/mac/Xbox360HIDGamepad.cpp"
     # DictionaryLookup over Lookup.framework, for ENABLE(REVEAL) off.
     "editing/mac/DictionaryLookupLegacy.mm @nonARC @no-unify"
 )
