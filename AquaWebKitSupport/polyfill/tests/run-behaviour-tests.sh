@@ -447,6 +447,13 @@ probe_accelerate_converter_table_cache() {
         "$T/accelerate_converter_table_cache" && "$T/accelerate_converter_table_cache_without_polyfill" --without-polyfill
 }
 
+probe_iokit_hid_seized_open() {
+    "$CLANG" $HOST -o "$T/iokit_hid_seized_open" "$TBEHAV/IOKit-hid-seized-open.c" $PROBE_LIBS -framework IOKit &&
+        "$CLANG" $HOST -o "$T/iokit_hid_seized_open_without_polyfill" "$TBEHAV/IOKit-hid-seized-open.c" \
+            -framework IOKit -framework CoreFoundation &&
+        "$T/iokit_hid_seized_open" && "$T/iokit_hid_seized_open_without_polyfill" --without-polyfill
+}
+
 probe_cg_radial_coinciding() {
     "$CLANG" $MODERN $INC -fno-objc-arc -o "$T/cg_radial_coinciding" \
         "$TBEHAV/CoreGraphics-radial-coinciding.m" $PROBE_LIBS -framework Cocoa -framework QuartzCore &&
@@ -1341,6 +1348,7 @@ run_probe cg_blend_read_back "$@"
 run_probe cg_linear_srgb "$@"
 run_probe accelerate_converter_ramp "$@"
 run_probe accelerate_converter_table_cache "$@"
+run_probe iokit_hid_seized_open "$@"
 run_probe cg_layer_context_colorspace "$@"
 run_probe coreimage_builtins "$@"
 run_probe task_metrics_relay "$@"
