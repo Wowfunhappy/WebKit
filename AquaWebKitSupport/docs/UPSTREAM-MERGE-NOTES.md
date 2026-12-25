@@ -48,7 +48,7 @@ same build, the script prints both and takes the higher.
 ## The port revision
 
 The bundle version ends in `AQUAWEBKIT_REVISION` (`AquaWebKitSupport/cmake/OptionsMacAquaWebKit.cmake`),
-this port's revision of the upstream version before it: `9625.2.8.11.9.3` is revision 3 of
+this port's revision of the upstream version before it: `9625.2.8.11.9.4` is revision 4 of
 `625.2.8.11.9`. A merge that moves `Configurations/Version.xcconfig` sets it back to 1.
 
 ## New `USE(GLIB)` blocks that assume GLib *is* the platform
