@@ -29,6 +29,7 @@
 #if ENABLE(GAMEPAD) && PLATFORM(MAC)
 
 #include <IOKit/hid/IOHIDManager.h>
+#include <IOKit/IOKitLib.h> // AQUAWEBKIT: IONotificationPortRef, for m_deviceInterestNotificationPort.
 #include <WebCore/GamepadProvider.h>
 #include <WebCore/HIDGamepad.h>
 #include <WebCore/Timer.h>
@@ -66,6 +67,7 @@ public:
     void deviceAdded(IOHIDDeviceRef);
     void deviceRemoved(IOHIDDeviceRef);
     void valuesChanged(IOHIDValueRef);
+    void deviceInterestMessage(uintptr_t token, natural_t messageType, uintptr_t messageArgument); // AQUAWEBKIT: see m_seizedDevices.
 
     void ignoreGameControllerFrameworkDevices() { m_ignoresGameControllerFrameworkDevices = true; }
 
@@ -78,6 +80,7 @@ private:
 
     void openAndScheduleManager();
     void closeAndUnscheduleManager();
+    void createManager(); // AQUAWEBKIT: see HIDGamepadProvider::createManager().
 
     void NODELETE initialGamepadsConnectedTimerFired();
     void inputNotificationTimerFired();
@@ -87,7 +90,9 @@ private:
     Vector<WeakPtr<PlatformGamepad>> m_gamepadVector;
     HashMap<IOHIDDeviceRef, std::unique_ptr<HIDGamepad>> m_gamepadMap;
 
-    const RetainPtr<IOHIDManagerRef> m_manager;
+    // const RetainPtr<IOHIDManagerRef> m_manager;
+    RetainPtr<IOHIDManagerRef> m_manager; // AQUAWEBKIT: one per monitoring session; see HIDGamepadProvider::createManager().
+    bool m_monitorsInput { false }; // AQUAWEBKIT: the input-value callback state createManager() gives a new manager.
 
     bool m_initialGamepadsConnected { false };
     bool m_ignoresGameControllerFrameworkDevices { false };
@@ -98,6 +103,20 @@ private:
 #if HAVE(MULTIGAMEPADPROVIDER_SUPPORT)
     HashSet<RetainPtr<IOHIDDeviceRef>> m_gameControllerManagedGamepads;
 #endif // HAVE(MULTIGAMEPADPROVIDER_SUPPORT)
+
+    // AQUAWEBKIT: a device another process has seized delivers no input; it is kept out of
+    // m_gamepadMap until the device's general-interest notification reports the seize released.
+    // Each notification's refcon is a token unique to that registration.
+    struct DeviceInterestNotification {
+        uintptr_t token { 0 };
+        io_object_t notification { IO_OBJECT_NULL };
+    };
+    void registerDeviceInterestNotification(IOHIDDeviceRef);
+    void unregisterDeviceInterestNotification(IOHIDDeviceRef);
+    IONotificationPortRef m_deviceInterestNotificationPort { nullptr };
+    HashMap<RetainPtr<IOHIDDeviceRef>, DeviceInterestNotification> m_deviceInterestNotifications;
+    uintptr_t m_lastDeviceInterestToken { 0 };
+    HashSet<RetainPtr<IOHIDDeviceRef>> m_seizedDevices;
 };
 
 } // namespace WebCore

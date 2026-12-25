@@ -32,6 +32,7 @@
 #import "GamepadProviderClient.h"
 #import "Logging.h"
 #import "PlatformGamepad.h"
+#import <IOKit/IOMessage.h> // AQUAWEBKIT: kIOMessageServiceIsRequestingClose/WasClosed, for deviceInterestMessage().
 #import <wtf/NeverDestroyed.h>
 
 #if HAVE(GCCONTROLLER_HID_DEVICE_CHECK)
@@ -83,6 +84,38 @@ static void deviceValuesChangedCallback(void* context, IOReturn result, void*, I
     listener->valuesChanged(value);
 }
 
+// AQUAWEBKIT: see HIDGamepadProvider::m_seizedDevices.
+static void deviceInterestCallback(void* refcon, io_service_t, natural_t messageType, void* messageArgument)
+{
+    HIDGamepadProvider::singleton().deviceInterestMessage(reinterpret_cast<uintptr_t>(refcon), messageType, reinterpret_cast<uintptr_t>(messageArgument));
+}
+
+// AQUAWEBKIT: IOHIDDeviceOpen returns kIOReturnExclusiveAccess for a device another process had
+// seized when it was opened. Once open, the device fails element reads with kIOReturnExclusiveAccess
+// for as long as another process holds a seize.
+static bool deviceIsSeizedByAnotherProcess(IOHIDDeviceRef device)
+{
+    if (IOHIDDeviceOpen(device, kIOHIDOptionsTypeNone) == kIOReturnExclusiveAccess)
+        return true;
+
+    RetainPtr elements = adoptCF(IOHIDDeviceCopyMatchingElements(device, nullptr, kIOHIDOptionsTypeNone));
+    CFIndex count = elements ? CFArrayGetCount(elements.get()) : 0;
+    for (CFIndex i = 0; i < count; ++i) {
+        auto element = static_cast<IOHIDElementRef>(const_cast<void*>(CFArrayGetValueAtIndex(elements.get(), i)));
+        switch (IOHIDElementGetType(element)) {
+        case kIOHIDElementTypeInput_Misc:
+        case kIOHIDElementTypeInput_Button:
+        case kIOHIDElementTypeInput_Axis: {
+            IOHIDValueRef value;
+            return IOHIDDeviceGetValue(device, element, &value) == kIOReturnExclusiveAccess;
+        }
+        default:
+            break;
+        }
+    }
+    return false;
+}
+
 HIDGamepadProvider& HIDGamepadProvider::singleton()
 {
     static NeverDestroyed<HIDGamepadProvider> sharedListener;
@@ -90,10 +123,36 @@ HIDGamepadProvider& HIDGamepadProvider::singleton()
 }
 
 HIDGamepadProvider::HIDGamepadProvider()
-    : m_manager(adoptCF(IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDOptionsTypeNone)))
-    , m_initialGamepadsConnectedTimer(*this, &HIDGamepadProvider::initialGamepadsConnectedTimerFired)
+    // : m_manager(adoptCF(IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDOptionsTypeNone)))
+    // , m_initialGamepadsConnectedTimer(*this, &HIDGamepadProvider::initialGamepadsConnectedTimerFired)
+    : m_initialGamepadsConnectedTimer(*this, &HIDGamepadProvider::initialGamepadsConnectedTimerFired) // AQUAWEBKIT: see createManager().
     , m_inputNotificationTimer(*this, &HIDGamepadProvider::inputNotificationTimerFired)
 {
+    /*
+    RetainPtr<CFDictionaryRef> joystickDictionary = deviceMatchingDictionary(kHIDPage_GenericDesktop, kHIDUsage_GD_Joystick);
+    RetainPtr<CFDictionaryRef> gamepadDictionary = deviceMatchingDictionary(kHIDPage_GenericDesktop, kHIDUsage_GD_GamePad);
+
+    CFDictionaryRef devices[] = { joystickDictionary.get(), gamepadDictionary.get() };
+
+    RetainPtr<CFArrayRef> matchingArray = adoptCF(CFArrayCreate(kCFAllocatorDefault, (const void**)devices, 2, &kCFTypeArrayCallBacks));
+
+    IOHIDManagerSetDeviceMatchingMultiple(m_manager.get(), matchingArray.get());
+    IOHIDManagerRegisterDeviceMatchingCallback(m_manager.get(), deviceAddedCallback, this);
+    IOHIDManagerRegisterDeviceRemovalCallback(m_manager.get(), deviceRemovedCallback, this);
+    */ // AQUAWEBKIT: see createManager().
+
+    m_deviceInterestNotificationPort = IONotificationPortCreate(kIOMasterPortDefault); // AQUAWEBKIT: see m_seizedDevices.
+
+    startMonitoringInput();
+}
+
+// AQUAWEBKIT: after IOHIDManagerClose and IOHIDManagerOpen, an IOHIDManager neither calls its
+// device-matching callback for the devices it already holds nor reports their removal, so each
+// monitoring session opens a manager of its own.
+void HIDGamepadProvider::createManager()
+{
+    m_manager = adoptCF(IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDOptionsTypeNone));
+
     RetainPtr<CFDictionaryRef> joystickDictionary = deviceMatchingDictionary(kHIDPage_GenericDesktop, kHIDUsage_GD_Joystick);
     RetainPtr<CFDictionaryRef> gamepadDictionary = deviceMatchingDictionary(kHIDPage_GenericDesktop, kHIDUsage_GD_GamePad);
 
@@ -105,11 +164,15 @@ HIDGamepadProvider::HIDGamepadProvider()
     IOHIDManagerRegisterDeviceMatchingCallback(m_manager.get(), deviceAddedCallback, this);
     IOHIDManagerRegisterDeviceRemovalCallback(m_manager.get(), deviceRemovedCallback, this);
 
-    startMonitoringInput();
+    if (m_monitorsInput) // AQUAWEBKIT: see createManager() above.
+        IOHIDManagerRegisterInputValueCallback(m_manager.get(), deviceValuesChangedCallback, this);
 }
 
 void HIDGamepadProvider::stopMonitoringInput()
 {
+    m_monitorsInput = false; // AQUAWEBKIT: see createManager().
+    if (!m_manager) // AQUAWEBKIT: see createManager().
+        return;
     IGNORE_NULL_CHECK_WARNINGS_BEGIN
     IOHIDManagerRegisterInputValueCallback(m_manager.get(), nullptr, nullptr);
     IGNORE_NULL_CHECK_WARNINGS_END
@@ -117,6 +180,9 @@ void HIDGamepadProvider::stopMonitoringInput()
 
 void HIDGamepadProvider::startMonitoringInput()
 {
+    m_monitorsInput = true; // AQUAWEBKIT: see createManager().
+    if (!m_manager) // AQUAWEBKIT: see createManager().
+        return;
     IOHIDManagerRegisterInputValueCallback(m_manager.get(), deviceValuesChangedCallback, this);
 }
 
@@ -143,7 +209,9 @@ void HIDGamepadProvider::openAndScheduleManager()
 
     m_initialGamepadsConnected = false;
 
+    createManager(); // AQUAWEBKIT: see createManager().
     IOHIDManagerScheduleWithRunLoop(m_manager.get(), RetainPtr { CFRunLoopGetCurrent() }.get(), kCFRunLoopDefaultMode);
+    CFRunLoopAddSource(RetainPtr { CFRunLoopGetCurrent() }.get(), IONotificationPortGetRunLoopSource(m_deviceInterestNotificationPort), kCFRunLoopDefaultMode); // AQUAWEBKIT: see m_seizedDevices.
     IOHIDManagerOpen(m_manager.get(), kIOHIDOptionsTypeNone);
 
     // Any connections we are notified of within the connectionDelayInterval of listening likely represent
@@ -157,9 +225,17 @@ void HIDGamepadProvider::closeAndUnscheduleManager()
 
     IOHIDManagerUnscheduleFromRunLoop(m_manager.get(), RetainPtr { CFRunLoopGetCurrent() }.get(), kCFRunLoopDefaultMode);
     IOHIDManagerClose(m_manager.get(), kIOHIDOptionsTypeNone);
+    m_manager = nullptr; // AQUAWEBKIT: see createManager().
 
     m_gamepadVector.clear();
     m_gamepadMap.clear();
+
+    // AQUAWEBKIT: see m_seizedDevices.
+    CFRunLoopRemoveSource(RetainPtr { CFRunLoopGetCurrent() }.get(), IONotificationPortGetRunLoopSource(m_deviceInterestNotificationPort), kCFRunLoopDefaultMode);
+    for (auto& registration : m_deviceInterestNotifications.values())
+        IOObjectRelease(registration.notification);
+    m_deviceInterestNotifications.clear();
+    m_seizedDevices.clear();
 
     m_initialGamepadsConnectedTimer.stop();
 }
@@ -232,8 +308,17 @@ void HIDGamepadProvider::deviceAdded(IOHIDDeviceRef device)
 #endif
 
     // HID sometimes notifies us multiple times for the same device.
-    if (m_gamepadMap.contains(device))
+    // if (m_gamepadMap.contains(device))
+    if (m_gamepadMap.contains(device) || m_seizedDevices.contains(device)) // AQUAWEBKIT: see m_seizedDevices.
         return;
+
+    // AQUAWEBKIT: a seize after the notification is registered arrives as a message; the check covers one before.
+    registerDeviceInterestNotification(device);
+    if (deviceIsSeizedByAnotherProcess(device)) {
+        LOG(Gamepad, "HIDGamepadProvider device %p is seized by another process", device);
+        m_seizedDevices.add(device);
+        return;
+    }
 
     LOG(Gamepad, "HIDGamepadProvider device %p added", device);
 
@@ -269,6 +354,11 @@ void HIDGamepadProvider::deviceAdded(IOHIDDeviceRef device)
 
 void HIDGamepadProvider::deviceRemoved(IOHIDDeviceRef device)
 {
+    // AQUAWEBKIT: see m_seizedDevices.
+    unregisterDeviceInterestNotification(device);
+    if (m_seizedDevices.remove(device))
+        return;
+
     std::unique_ptr<HIDGamepad> removedGamepad = removeGamepadForDevice(device);
 
     if (!removedGamepad) {
@@ -284,6 +374,64 @@ void HIDGamepadProvider::deviceRemoved(IOHIDDeviceRef device)
 
     for (Ref client : m_clients)
         client->platformGamepadDisconnected(*removedGamepad);
+}
+
+// AQUAWEBKIT: IOHIDDevice sends its clients kIOMessageServiceIsRequestingClose when another
+// process seizes it, and kIOMessageServiceWasClosed when that process closes it or exits, each with
+// kIOHIDOptionsTypeSeizeDevice as the argument.
+void HIDGamepadProvider::deviceInterestMessage(uintptr_t token, natural_t messageType, uintptr_t messageArgument)
+{
+    if (!(messageArgument & kIOHIDOptionsTypeSeizeDevice))
+        return;
+
+    IOHIDDeviceRef device = nullptr;
+    for (auto& [registeredDevice, registration] : m_deviceInterestNotifications) {
+        if (registration.token == token) {
+            device = registeredDevice.get();
+            break;
+        }
+    }
+    if (!device)
+        return;
+
+    switch (messageType) {
+    case kIOMessageServiceIsRequestingClose: {
+        if (!m_seizedDevices.add(device).isNewEntry)
+            return;
+        LOG(Gamepad, "HIDGamepadProvider device %p was seized by another process", device);
+        std::unique_ptr<HIDGamepad> removedGamepad = removeGamepadForDevice(device);
+        if (!removedGamepad)
+            return;
+        for (Ref client : m_clients)
+            client->platformGamepadDisconnected(*removedGamepad);
+        return;
+    }
+    case kIOMessageServiceWasClosed:
+        if (!m_seizedDevices.remove(device))
+            return;
+        LOG(Gamepad, "HIDGamepadProvider device %p was released by another process", device);
+        deviceAdded(device);
+        return;
+    default:
+        return;
+    }
+}
+
+void HIDGamepadProvider::registerDeviceInterestNotification(IOHIDDeviceRef device)
+{
+    if (m_deviceInterestNotifications.contains(device))
+        return;
+
+    DeviceInterestNotification registration { ++m_lastDeviceInterestToken, IO_OBJECT_NULL };
+    if (IOServiceAddInterestNotification(m_deviceInterestNotificationPort, IOHIDDeviceGetService(device), kIOGeneralInterest, deviceInterestCallback, reinterpret_cast<void*>(registration.token), &registration.notification) == KERN_SUCCESS)
+        m_deviceInterestNotifications.add(device, registration);
+}
+
+void HIDGamepadProvider::unregisterDeviceInterestNotification(IOHIDDeviceRef device)
+{
+    auto registration = m_deviceInterestNotifications.take(device);
+    if (registration.notification != IO_OBJECT_NULL)
+        IOObjectRelease(registration.notification);
 }
 
 void HIDGamepadProvider::valuesChanged(IOHIDValueRef value)
