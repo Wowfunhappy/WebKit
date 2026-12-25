@@ -175,13 +175,28 @@ ProvisionalPageProxy::ProvisionalPageProxy(WebPageProxy& page, Ref<FrameProcess>
 
 ProvisionalPageProxy::~ProvisionalPageProxy()
 {
+    // AQUAWEBKIT: upstream 329110@main (webkit.org/b/331803): the destructor's work, which an owner can also ask for
+    // while other references to the page remain.
+    tearDown();
+}
+
+void ProvisionalPageProxy::tearDown()
+{
+    if (m_didTearDown)
+        return;
+    m_didTearDown = true;
+
 #if PLATFORM(GTK) || PLATFORM(WPE)
     if (m_accessibilityBindCompletionHandler)
         m_accessibilityBindCompletionHandler({ });
 #endif
 
+    // AQUAWEBKIT: upstream 329110@main (webkit.org/b/331803).
+    m_messageReceiverRegistration.stopReceivingMessages();
+
     Ref process = this->process();
-    if (RefPtr drawingArea = m_drawingArea)
+    // if (RefPtr drawingArea = m_drawingArea)
+    if (RefPtr drawingArea = std::exchange(m_drawingArea, nullptr)) // AQUAWEBKIT: upstream 329110@main (webkit.org/b/331803).
         drawingArea->stopReceivingMessages(process);
 
     if (!m_wasCommitted && m_page) {

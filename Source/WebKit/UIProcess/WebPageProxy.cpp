@@ -6329,6 +6329,9 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
         } else
             provisionalPage->cancel();
         m_provisionalPage = nullptr;
+        // AQUAWEBKIT: a caller can hold its own reference to the provisional page, so it unregisters explicitly
+        // before its successor registers below.
+        provisionalPage->tearDown();
     }
 
     // AQUAWEBKIT: upstream 319946@main (webkit.org/b/321395).

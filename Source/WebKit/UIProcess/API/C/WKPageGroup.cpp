@@ -35,6 +35,7 @@
 #include "WebPageGroup.h"
 #include "WebPageProxy.h"
 #include "WebPreferences.h"
+#include "WebPreferencesKeys.h"
 #include "WebProcessPool.h"
 #include "WebProcessProxy.h"
 #include "WebUserContentControllerProxy.h"
@@ -74,8 +75,11 @@ void WKPageGroupSetPreferences(WKPageGroupRef pageGroupRef, WKPreferencesRef pre
     for (Ref processPool : WebKit::WebProcessPool::allProcessPools()) {
         for (Ref webProcess : processPool->processes()) {
             for (Ref page : webProcess->pages()) {
-                if (&page->pageGroup() == pageGroup)
+                if (&page->pageGroup() == pageGroup) {
+                    // The Network process reads the pool's process model through its pages' preferences.
+                    preferences->setBoolValueForKey(WebKit::WebPreferencesKey::usesSingleWebProcessKey(), processPool->usesSingleWebProcess(), true);
                     page->setPreferences(*preferences);
+                }
             }
         }
     }

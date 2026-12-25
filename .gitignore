@@ -157,4 +157,5 @@ AquaWebKitSupport/tests/samesite/build/
 
 AquaWebKitSupport/tests/legacy-extensions/build/
 AquaWebKitSupport/tests/legacy-bundle-response-fields/build/
+AquaWebKitSupport/tests/private-session-process-swap/build/
 AquaWebKitSupport/tests/websocket/build/
